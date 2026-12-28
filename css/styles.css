@@ -2437,6 +2437,54 @@ body.has-player {
   display: block;
 }
 
+.player-btn--mode {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  color: #8e9aad;
+}
+
+.player-btn--mode svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.player-btn--mode:hover {
+  color: #fff;
+}
+
+.player-btn--mode.is-active {
+  background: rgba(250, 104, 98, 0.16);
+  color: var(--accent);
+  box-shadow: 0 0 14px rgba(250, 104, 98, 0.26);
+}
+
+.player-btn--mode.is-active:hover {
+  background: rgba(250, 104, 98, 0.24);
+  color: #ff948b;
+}
+
+.player-repeat-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  display: none;
+  color: currentColor;
+  font-family: var(--font-display);
+  font-size: 0.5rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.player-btn--mode.is-one .player-repeat-badge {
+  display: block;
+}
+
 .player-timeline {
   display: flex;
   align-items: center;
@@ -2540,6 +2588,27 @@ body.has-player {
   .player-controls {
     grid-row: 1;
     grid-column: 2;
+    gap: 4px;
+  }
+
+  .player-btn {
+    width: 33px;
+    height: 33px;
+  }
+
+  .player-btn--play {
+    width: 40px;
+    height: 40px;
+  }
+
+  .player-btn--mode {
+    width: 29px;
+    height: 29px;
+  }
+
+  .player-btn--mode svg {
+    width: 15px;
+    height: 15px;
   }
 
   .player-timeline {

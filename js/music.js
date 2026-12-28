@@ -58,6 +58,9 @@
         </button>
 
         <div class="player-controls">
+          <button class="player-btn player-btn--mode" id="shuffle-toggle" type="button" aria-label="Shuffle album: off" aria-pressed="false" title="Shuffle album: off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="m4 4 5 5"/></svg>
+          </button>
           <button class="player-btn" id="prev-track" type="button" aria-label="Previous track" title="Previous track">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM9 12l10-7v14z"/></svg>
           </button>
@@ -67,6 +70,10 @@
           </button>
           <button class="player-btn" id="next-track" type="button" aria-label="Next track" title="Next track">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM15 12L5 5v14z"/></svg>
+          </button>
+          <button class="player-btn player-btn--mode player-btn--repeat" id="repeat-toggle" type="button" aria-label="Repeat: off" aria-pressed="false" title="Repeat: off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m17 1 4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="m7 23-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span class="player-repeat-badge" aria-hidden="true">1</span>
           </button>
         </div>
 
@@ -90,6 +97,8 @@
   const playToggle = playerBar.querySelector("#play-toggle");
   const prevBtn = playerBar.querySelector("#prev-track");
   const nextBtn = playerBar.querySelector("#next-track");
+  const shuffleBtn = playerBar.querySelector("#shuffle-toggle");
+  const repeatBtn = playerBar.querySelector("#repeat-toggle");
   const seekBar = playerBar.querySelector("#seek-bar");
   const currentTimeEl = playerBar.querySelector("#current-time");
   const durationEl = playerBar.querySelector("#duration");
@@ -110,6 +119,8 @@
     currentTrack: 0,
     hasSelection: true,
     playing: false,
+    shuffle: false,
+    repeat: "off",
   };
 
   const formatTime = (seconds) => {
@@ -142,6 +153,26 @@
     playToggle.classList.toggle("is-playing", state.playing);
     playToggle.setAttribute("aria-label", state.playing ? "Pause" : "Play");
     playToggle.setAttribute("title", state.playing ? "Pause" : "Play");
+  };
+
+  const syncModeButtons = () => {
+    if (shuffleBtn) {
+      shuffleBtn.classList.toggle("is-active", state.shuffle);
+      shuffleBtn.setAttribute("aria-pressed", String(state.shuffle));
+      const shuffleLabel = state.shuffle ? "Shuffle album: on" : "Shuffle album: off";
+      shuffleBtn.setAttribute("aria-label", shuffleLabel);
+      shuffleBtn.title = shuffleLabel;
+    }
+    if (repeatBtn) {
+      const repeatMode = state.repeat;
+      repeatBtn.classList.toggle("is-active", repeatMode !== "off");
+      repeatBtn.classList.toggle("is-one", repeatMode === "one");
+      repeatBtn.setAttribute("aria-pressed", String(repeatMode !== "off"));
+      const repeatLabel =
+        repeatMode === "one" ? "Repeat: track" : repeatMode === "all" ? "Repeat: album" : "Repeat: off";
+      repeatBtn.setAttribute("aria-label", repeatLabel);
+      repeatBtn.title = repeatLabel;
+    }
   };
 
   const getSections = () => {
@@ -292,13 +323,34 @@
     }
   };
 
+  const randomIndexForAlbum = (album, excludeIndex) => {
+    const count = album.tracks.length;
+    if (count <= 1) return 0;
+    let index = Math.floor(Math.random() * count);
+    if (index === excludeIndex) {
+      index = (index + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    }
+    return index;
+  };
+
   const stepTrack = (direction, shouldPlay) => {
     if (!state.hasSelection) {
       loadTrack(state.browsingAlbum, 0, true);
       return;
     }
     const album = getAlbum(state.currentAlbum);
-    const nextIndex = (state.currentTrack + direction + album.tracks.length) % album.tracks.length;
+    if (state.shuffle) {
+      loadTrack(state.currentAlbum, randomIndexForAlbum(album, state.currentTrack), shouldPlay);
+      return;
+    }
+    let nextIndex = state.currentTrack + direction;
+    if (nextIndex < 0) {
+      if (state.repeat !== "all") return;
+      nextIndex = album.tracks.length - 1;
+    } else if (nextIndex >= album.tracks.length) {
+      if (state.repeat !== "all") return;
+      nextIndex = 0;
+    }
     loadTrack(state.currentAlbum, nextIndex, shouldPlay);
   };
 
@@ -385,7 +437,31 @@
   });
 
   audio.addEventListener("ended", () => {
-    if (state.hasSelection) stepTrack(1, true);
+    if (!state.hasSelection) return;
+    if (state.repeat === "one") {
+      audio.currentTime = 0;
+      ensureAudioGraph();
+      audio.play().catch(() => {
+        state.playing = false;
+        syncPlayButton();
+        updateActiveRows();
+      });
+      return;
+    }
+    const album = getAlbum(state.currentAlbum);
+    if (state.shuffle) {
+      loadTrack(state.currentAlbum, randomIndexForAlbum(album, state.currentTrack), true);
+      return;
+    }
+    if (state.currentTrack + 1 < album.tracks.length) {
+      loadTrack(state.currentAlbum, state.currentTrack + 1, true);
+    } else if (state.repeat === "all") {
+      loadTrack(state.currentAlbum, 0, true);
+    } else {
+      state.playing = false;
+      syncPlayButton();
+      updateActiveRows();
+    }
   });
 
   audio.addEventListener("error", () => {
@@ -397,6 +473,14 @@
   playToggle.addEventListener("click", togglePlay);
   prevBtn.addEventListener("click", () => stepTrack(-1, state.playing));
   nextBtn.addEventListener("click", () => stepTrack(1, state.playing));
+  shuffleBtn.addEventListener("click", () => {
+    state.shuffle = !state.shuffle;
+    syncModeButtons();
+  });
+  repeatBtn.addEventListener("click", () => {
+    state.repeat = state.repeat === "off" ? "all" : state.repeat === "all" ? "one" : "off";
+    syncModeButtons();
+  });
   seekBar.addEventListener("input", () => {
     if (!Number.isFinite(audio.duration) || audio.duration <= 0) return;
     audio.currentTime = (Number(seekBar.value) / 1000) * audio.duration;
@@ -451,14 +535,19 @@
 
   /* ---------- Particle EQ visualizer ---------- */
 
+  // Tuning knobs: TOTAL_PARTICLES caps the particle pool (bar density) and
+  // PARTICLE_LIFETIME is how long each particle takes to rise and fade out.
+  const TOTAL_PARTICLES = 2400;
+  const PARTICLE_LIFETIME = 4.2; // seconds, spawn to disappearance
+  const ESCAPE_RATIO = 0.22; // share of particles that drift above the panel before fading
   const COLUMN_COUNT = 64;
-  const MAX_PARTICLES = 220;
-  const BAR_MAX_HEIGHT = 58;
+  const BAR_MAX_HEIGHT = 56;
   const DOT_SIZE = 2;
   const DOT_PITCH_X = 5;
-  const DOT_PITCH_Y = 4;
+
   const levels = new Array(COLUMN_COUNT).fill(0);
   const targets = new Array(COLUMN_COUNT).fill(0);
+  const weights = new Array(COLUMN_COUNT).fill(0);
   const particles = [];
   const binRanges = [];
 
@@ -518,19 +607,33 @@
   };
 
   const spawnParticle = (column, level) => {
-    if (particles.length >= MAX_PARTICLES) return;
+    if (particles.length >= TOTAL_PARTICLES) return;
     const columnWidth = visualizerWidth / COLUMN_COUNT;
+    const cells = Math.max(1, Math.floor(columnWidth / DOT_PITCH_X));
+    const cell = Math.floor(Math.random() * cells);
+    const baseX =
+      column * columnWidth + (columnWidth - cells * DOT_PITCH_X) / 2 + cell * DOT_PITCH_X;
+    const barHeight = Math.max(0, level * BAR_MAX_HEIGHT);
+    const escaping = Math.random() < ESCAPE_RATIO;
+    const fadeDistance = escaping
+      ? 70 + Math.random() * 110 + level * 50
+      : 4 + Math.random() * 14;
+    const lifetimeFrames = PARTICLE_LIFETIME * 60 * (0.72 + Math.random() * 0.56);
+    const startY = visualizerHeight - DOT_SIZE - 2;
     particles.push({
-      x: (column + 0.5) * columnWidth + (Math.random() - 0.5) * columnWidth * 1.4,
-      y: visualizerHeight - 2 - level * BAR_MAX_HEIGHT,
-      vx: (Math.random() - 0.5) * 0.32,
-      vy: -(0.3 + Math.random() * 0.55 + level * 1.35),
+      x: baseX,
+      y: startY,
+      startY,
+      speed: (barHeight + fadeDistance) / lifetimeFrames,
       life: 0,
-      maxLife: 70 + Math.random() * 80 + level * 50,
-      size: 1 + Math.random() * 1.1 + level * 0.7,
-      heat: 0.25 + level * 0.75,
+      lifetimeFrames,
+      barHeight,
+      fadeDistance,
+      fadeIn: 4 + Math.random() * 4,
       wobble: Math.random() * Math.PI * 2,
-      wobbleSpeed: 0.012 + Math.random() * 0.028,
+      wobbleSpeed: 0.008 + Math.random() * 0.022,
+      wobbleAmp: 0.15 + Math.random() * 0.35,
+      seed: Math.random() * Math.PI * 2,
     });
   };
 
@@ -561,7 +664,6 @@
       analyser.getByteFrequencyData(frequencyData);
     }
 
-    let energy = 0;
     for (let column = 0; column < COLUMN_COUNT; column++) {
       if (hasAudio && frequencyData) {
         const range = binRanges[column];
@@ -585,9 +687,7 @@
           Math.sin(idlePhase * 1.35 + column * 0.68) * 0.2;
         targets[column] = Math.max(0.02, (0.17 + wave * 0.11) * (1 - distance * 0.5));
       }
-      energy += targets[column];
     }
-    energy /= COLUMN_COUNT;
 
     if (!hasAudio && !reducedMotion) idlePhase += 0.045 * dtScale;
     if (!reducedMotion) animationTime += dt;
@@ -603,85 +703,88 @@
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
 
-    const phase = reducedMotion ? 1.7 : animationTime * 0.0042;
-
-    // EQ bars built entirely from small pixel dots on a fixed lattice.
-    const latticeCount = Math.max(1, Math.floor(width / DOT_PITCH_X));
-    const latticeOffset = (width - latticeCount * DOT_PITCH_X) / 2;
-    for (let cell = 0; cell < latticeCount; cell++) {
-      const cellX = latticeOffset + cell * DOT_PITCH_X;
-      const freqColumn = Math.min(
-        COLUMN_COUNT - 1,
-        Math.max(0, Math.floor(((cellX + DOT_SIZE / 2) / width) * COLUMN_COUNT))
-      );
-      const level = levels[freqColumn];
-      const barHeight = level * BAR_MAX_HEIGHT;
-      if (barHeight < 1) continue;
-      const rowsFloat = barHeight / DOT_PITCH_Y;
-      const fullRows = Math.floor(rowsFloat);
-      const partial = rowsFloat - fullRows;
-      const rows = fullRows + (partial > 0.25 ? 1 : 0);
-      if (!rows) continue;
-      for (let row = 0; row < rows; row++) {
-        const isTop = row === rows - 1;
-        const seed = cell * 12.9898 + row * 78.233;
-        if (isTop && !reducedMotion && Math.sin(phase * 2.6 + seed * 1.9) < -0.72) continue;
-        const shimmer = Math.sin(phase * (1.9 + (row % 3) * 0.65) + seed * 0.85);
-        let alpha = 0.56 + 0.26 * shimmer;
-        if (isTop) alpha += 0.24;
-        if (isTop && partial > 0.25) alpha *= Math.max(0.35, partial);
-        alpha = Math.max(0.08, Math.min(1, alpha));
-        const lift = reducedMotion ? 0 : Math.sin(phase * 1.5 + seed) * 0.6;
-        const x = Math.round(cellX + (reducedMotion ? 0 : Math.round(lift * 0.35)));
-        const y = Math.round(height - 2 - row * DOT_PITCH_Y - DOT_SIZE + lift);
-        const green = isTop ? 168 : 104;
-        const blue = isTop ? 134 : 98;
-        ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha + ")";
-        ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
+    if (reducedMotion) {
+      // Static dot-matrix fallback for reduced-motion users.
+      const latticeCount = Math.max(1, Math.floor(width / DOT_PITCH_X));
+      const latticeOffset = (width - latticeCount * DOT_PITCH_X) / 2;
+      for (let cell = 0; cell < latticeCount; cell++) {
+        const cellX = latticeOffset + cell * DOT_PITCH_X;
+        const freqColumn = Math.min(
+          COLUMN_COUNT - 1,
+          Math.max(0, Math.floor(((cellX + DOT_SIZE / 2) / width) * COLUMN_COUNT))
+        );
+        const rows = Math.floor((levels[freqColumn] * BAR_MAX_HEIGHT) / 5);
+        for (let row = 0; row < rows; row++) {
+          const alpha = Math.max(0.18, 0.72 - row * 0.03);
+          ctx.fillStyle = "rgba(250, 120, 108, " + alpha + ")";
+          ctx.fillRect(cellX, height - 2 - DOT_SIZE - row * 5, DOT_SIZE, DOT_SIZE);
+        }
       }
-    }
+    } else {
+      let spawnRate = 26;
+      if (hasAudio) {
+        // Steady-state rate matches the particle lifetime; the deficit term
+        // refills the pool quickly when playback starts or the pool is drained.
+        const deficit = Math.max(0, TOTAL_PARTICLES - particles.length);
+        spawnRate = TOTAL_PARTICLES / PARTICLE_LIFETIME + deficit / 0.9;
+      }
+      particleBudget = Math.min(32, particleBudget + (dt / 1000) * spawnRate);
 
-    if (!reducedMotion) {
-      const spawnRate = hasAudio ? 130 : 24;
-      particleBudget += Math.min(2.4, dtScale) * (spawnRate / 60) * (hasAudio ? 0.7 + energy * 1.5 : 1);
-      while (particleBudget >= 1 && particles.length < MAX_PARTICLES) {
+      let totalWeight = 0;
+      for (let column = 0; column < COLUMN_COUNT; column++) {
+        weights[column] = levels[column] + 0.04;
+        totalWeight += weights[column];
+      }
+
+      while (particleBudget >= 1 && particles.length < TOTAL_PARTICLES) {
         particleBudget -= 1;
-        let column = Math.floor(Math.random() * COLUMN_COUNT);
-        if (hasAudio) {
-          let totalWeight = 0;
-          for (let i = 0; i < COLUMN_COUNT; i++) totalWeight += levels[i] + 0.03;
-          let pick = Math.random() * totalWeight;
-          for (let i = 0; i < COLUMN_COUNT; i++) {
-            pick -= levels[i] + 0.03;
-            if (pick <= 0) {
-              column = i;
-              break;
-            }
+        let pick = Math.random() * totalWeight;
+        let chosen = COLUMN_COUNT - 1;
+        for (let column = 0; column < COLUMN_COUNT; column++) {
+          pick -= weights[column];
+          if (pick <= 0) {
+            chosen = column;
+            break;
           }
         }
-        spawnParticle(column, hasAudio ? levels[column] : 0);
+        spawnParticle(chosen, levels[chosen]);
       }
 
       for (let i = particles.length - 1; i >= 0; i--) {
         const particle = particles[i];
         particle.life += dtScale;
-        if (particle.life >= particle.maxLife || particle.y < -16) {
-          particles.splice(i, 1);
+        const progress = particle.life / particle.lifetimeFrames;
+        if (progress >= 1) {
+          particles[i] = particles[particles.length - 1];
+          particles.pop();
           continue;
         }
+        particle.y -= particle.speed * dtScale;
         particle.wobble += particle.wobbleSpeed * dtScale;
-        particle.x += (particle.vx + Math.sin(particle.wobble) * 0.22) * dtScale;
-        particle.y += particle.vy * dtScale;
-        particle.vy *= Math.pow(0.998, dtScale);
+        const distance = particle.startY - particle.y;
 
-        const progress = particle.life / particle.maxLife;
-        const fade = Math.sin(Math.min(1, progress) * Math.PI);
-        const alpha = Math.max(0, Math.min(1, fade * (0.4 + particle.heat * 0.6)));
-        const pixel = Math.max(1, Math.round(particle.size));
-        const green = Math.round(104 + particle.heat * 80);
-        const blue = Math.round(98 + particle.heat * 36);
+        let alpha = 1;
+        if (distance > particle.barHeight) {
+          alpha = 1 - (distance - particle.barHeight) / particle.fadeDistance;
+          if (alpha <= 0) {
+            particles[i] = particles[particles.length - 1];
+            particles.pop();
+            continue;
+          }
+        }
+        alpha *= Math.min(1, particle.life / particle.fadeIn);
+        alpha *= 0.84 + 0.16 * Math.sin(animationTime * 0.006 + particle.seed);
+        alpha = Math.max(0, Math.min(1, alpha));
+
+        const x = Math.round(particle.x + Math.sin(particle.wobble) * particle.wobbleAmp);
+        const y = Math.round(particle.y);
+        const heightRatio =
+          particle.barHeight > 0 ? Math.min(1, distance / particle.barHeight) : 1;
+        const aboveBar = distance >= particle.barHeight;
+        const green = aboveBar ? 158 : Math.round(104 + heightRatio * 22);
+        const blue = aboveBar ? 126 : Math.round(98 + heightRatio * 14);
         ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha + ")";
-        ctx.fillRect(Math.round(particle.x), Math.round(particle.y), pixel, pixel);
+        ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
       }
     }
 
@@ -711,6 +814,7 @@
   loadTrack(0, 0, false);
   state.playing = false;
   syncPlayButton();
+  syncModeButtons();
   updateActiveRows();
   playerBar.hidden = false;
   document.body.classList.add("has-player");

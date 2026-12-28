@@ -86,8 +86,9 @@ The works page includes an embedded player for all BRAINROT releases:
 - Audio files live in `assets/audio/<release-slug>/<NN>-<track-slug>.mp3`.
 - Metadata and ordering come from each MP3's ID3 tags (`TIT2`, `TALB`, `TRCK`, `TPE1`).
 - The generated playlist lives in `js/music-data.js`; the player logic is in `js/music.js`.
-- Features: album tabs, Play album, click a track to play, prev/next, seek bar, auto-advance, single fixed bottom player, and Media Session support.
-- The fixed bottom player has a glowing glass look with an animated particle EQ visualizer (Web Audio `AnalyserNode` on a canvas, falling back to a gentle idle animation when paused or when Web Audio is unavailable; it respects `prefers-reduced-motion`).
+- Features: album tabs, Play album, click a track to play, prev/next, seek bar, shuffle toggle, repeat cycle (off → album → track), auto-advance, single fixed bottom player, and Media Session support.
+- Shuffle picks random tracks within the current album. Repeat off stops at the end of an album, repeat album wraps to the first track, and repeat track replays the current track.
+- The fixed bottom player has a glowing glass look with an animated particle EQ visualizer (Web Audio `AnalyserNode` on a canvas, falling back to a gentle idle animation when paused or when Web Audio is unavailable; it respects `prefers-reduced-motion`). The EQ bars and the particles drifting above the panel are the same particle system: dots spawn at the bottom of each frequency column, form the bars while rising, then fade out and disappear (a share of them drift above the panel before fading). Density and lifespan are controlled by the `TOTAL_PARTICLES` and `PARTICLE_LIFETIME` constants at the top of the visualizer section in `js/music.js`.
 - Click the now-playing panel (track title + hex icon) to expand the library drawer upward from the bottom of the screen and browse releases/tracks without leaving the current page. Escape or clicking outside closes it.
 - The player is injected on every page and navigation uses lightweight PJAX in `js/main.js`, so audio keeps playing while moving between pages (with a normal full-page load fallback).
 
