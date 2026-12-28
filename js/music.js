@@ -533,28 +533,30 @@
     }
   };
 
-  /* ---------- Particle EQ visualizer ---------- */
+  /* ---------- Symmetric particle waterfall visualizer ---------- */
 
-  // Tuning knobs: TOTAL_PARTICLES caps the particle pool (band density),
-  // PARTICLE_LIFETIME is the maximum particle age, RISE_SPEED is the constant
-  // climb speed (px per 60fps frame), BAND_FLOOR keeps the band continuous,
-  // and PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
-  const TOTAL_PARTICLES = 6000;
+  // Tuning knobs:
+  // MAX_PARTICLES caps the pool; PARTICLE_LIFETIME is the maximum age.
+  // RISE_SPEED is the constant climb speed (px per 60fps frame) — no ramp.
+  // MIN_RISE / MAX_RISE set how far a quietest / loudest bin's plume climbs.
+  // BASE_EMIT / ENERGY_EMIT set emission (mirrored particle pairs per second
+  // per lattice cell) at silence and at full spectrum energy.
+  // PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
+  const MAX_PARTICLES = 5200;
   const PARTICLE_LIFETIME = 5.2; // seconds, maximum particle age
-  const RISE_SPEED = 0.42; // pixels per 60fps frame, constant (no ramp)
-  const BAND_FLOOR = 10; // minimum continuous band height (px) while playing
+  const RISE_SPEED = 0.42; // pixels per 60fps frame, constant per particle
+  const MIN_RISE = 10; // pixels climbed by the quietest bins
+  const MAX_RISE = 126; // pixels climbed by full-energy bins
+  const BASE_EMIT = 2; // mirrored pairs per second per cell at silence
+  const ENERGY_EMIT = 30; // extra mirrored pairs per second per cell at full energy
   const PARTICLE_BRIGHTNESS = 0.8; // global alpha multiplier
   const COLUMN_COUNT = 64;
-  const BAR_MAX_HEIGHT = 62;
   const DOT_SIZE = 2;
   const DOT_PITCH_X = 5;
 
   const levels = new Array(COLUMN_COUNT).fill(0);
   const targets = new Array(COLUMN_COUNT).fill(0);
-  const smoothPass = new Array(COLUMN_COUNT).fill(0);
-  const smoothLevels = new Array(COLUMN_COUNT).fill(0);
-  let bandCells = [];
-  let cellHeights = [];
+  let halfCells = [];
   const particles = [];
   const binRanges = [];
 
@@ -590,7 +592,6 @@
   let visualizerHeight = 0;
   let visualizerDpr = 1;
   let frequencyData = null;
-  let particleBudget = 0;
   let lastFrameTime = 0;
   let lastReducedDraw = 0;
   let animationTime = 0;
@@ -598,20 +599,22 @@
   let baselineGradientWidth = 0;
   let baselineGradientDark = null;
 
-  const rebuildBandCells = () => {
-    const count = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
-    const offset = (visualizerWidth - count * DOT_PITCH_X) / 2;
-    bandCells = new Array(count);
-    for (let cell = 0; cell < count; cell++) {
-      const x = offset + cell * DOT_PITCH_X;
+  const rebuildCells = () => {
+    const cellCount = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
+    const offset = (visualizerWidth - cellCount * DOT_PITCH_X) / 2;
+    const half = Math.ceil(cellCount / 2);
+    halfCells = new Array(half);
+    for (let i = 0; i < half; i++) {
+      const x = offset + i * DOT_PITCH_X;
+      const mirrorX = visualizerWidth - x - DOT_SIZE;
       const normalized = (x + DOT_SIZE / 2) / visualizerWidth;
       const distance = Math.min(1, Math.abs(normalized - 0.5) * 2);
-      const position = centerIndex - distance * centerIndex;
-      const i0 = Math.max(0, Math.min(COLUMN_COUNT - 1, Math.floor(position)));
-      const i1 = Math.min(COLUMN_COUNT - 1, i0 + 1);
-      bandCells[cell] = { x, i0, i1, frac: position - i0 };
+      const column = Math.max(
+        0,
+        Math.min(COLUMN_COUNT - 1, Math.round(centerIndex - distance * centerIndex))
+      );
+      halfCells[i] = { x, mirrorX, column, accum: 0 };
     }
-    cellHeights = new Array(count).fill(0);
   };
 
   const resizeVisualizer = () => {
@@ -627,26 +630,35 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     baselineGradient = null;
-    rebuildBandCells();
+    rebuildCells();
   };
 
-  const spawnParticle = (cell) => {
-    if (particles.length >= TOTAL_PARTICLES || !bandCells[cell]) return;
+  const spawnParticle = (x, energy, speed, lifetimeFrames, fadeIn) => {
+    if (particles.length >= MAX_PARTICLES) return;
     const startY = visualizerHeight - DOT_SIZE - 2;
     particles.push({
-      cell,
-      x: bandCells[cell].x,
+      x,
       y: startY,
       startY,
-      speed: RISE_SPEED * (0.85 + Math.random() * 0.3),
+      speed,
+      energy,
       life: 0,
-      lifetimeFrames: PARTICLE_LIFETIME * 60 * (0.9 + Math.random() * 0.2),
-      fadeIn: 3 + Math.random() * 2,
+      lifetimeFrames,
+      fadeIn,
       wobble: Math.random() * Math.PI * 2,
-      wobbleSpeed: 0.006 + Math.random() * 0.014,
-      wobbleAmp: 0.1 + Math.random() * 0.22,
+      wobbleSpeed: 0.006 + Math.random() * 0.012,
+      wobbleAmp: 0.08 + Math.random() * 0.14,
       seed: Math.random() * Math.PI * 2,
     });
+  };
+
+  const emitPair = (cell, energy) => {
+    const speed = RISE_SPEED * (0.9 + Math.random() * 0.2);
+    const rise = MIN_RISE + Math.pow(energy, 0.85) * (MAX_RISE - MIN_RISE);
+    const lifetimeFrames = Math.min(PARTICLE_LIFETIME * 60, rise / speed);
+    const fadeIn = 3 + Math.random() * 3;
+    spawnParticle(cell.x, energy, speed, lifetimeFrames, fadeIn);
+    if (cell.mirrorX !== cell.x) spawnParticle(cell.mirrorX, energy, speed, lifetimeFrames, fadeIn);
   };
 
   const tick = (timestamp) => {
@@ -704,28 +716,6 @@
       levels[column] += (target - levels[column]) * Math.min(1, rate * dtScale * 1.6);
     }
 
-    // Blur the spectrum horizontally and resample it per lattice cell so the
-    // visualizer reads as one continuous band instead of discrete bars.
-    for (let column = 0; column < COLUMN_COUNT; column++) {
-      const prev = levels[Math.max(0, column - 1)];
-      const next = levels[Math.min(COLUMN_COUNT - 1, column + 1)];
-      smoothPass[column] = (prev + levels[column] * 2 + next) * 0.25;
-    }
-    for (let column = 0; column < COLUMN_COUNT; column++) {
-      const prev = smoothPass[Math.max(0, column - 1)];
-      const next = smoothPass[Math.min(COLUMN_COUNT - 1, column + 1)];
-      smoothLevels[column] = (prev + smoothPass[column] * 2 + next) * 0.25;
-    }
-    for (let cell = 0; cell < bandCells.length; cell++) {
-      const info = bandCells[cell];
-      const a = smoothLevels[info.i0];
-      const level = a + (smoothLevels[info.i1] - a) * info.frac;
-      cellHeights[cell] = Math.max(
-        BAND_FLOOR,
-        Math.min(BAR_MAX_HEIGHT, level * BAR_MAX_HEIGHT)
-      );
-    }
-
     const darkTheme = document.documentElement.getAttribute("data-theme") === "dark";
     const dotRgb = darkTheme ? "255, 132, 114" : "10, 14, 20";
     const alphaScale = PARTICLE_BRIGHTNESS * (darkTheme ? 1 : 0.9);
@@ -736,30 +726,42 @@
     ctx.globalCompositeOperation = darkTheme ? "lighter" : "source-over";
 
     if (reducedMotion) {
-      // Static dot-band fallback for reduced-motion users; only while audio plays.
+      // Static histogram fallback for reduced-motion users; audio only.
       if (hasAudio) {
-        for (let cell = 0; cell < bandCells.length; cell++) {
-          const rows = Math.floor(cellHeights[cell] / 5);
+        for (let i = 0; i < halfCells.length; i++) {
+          const cell = halfCells[i];
+          const level = levels[cell.column];
+          const riseHeight = MIN_RISE + Math.pow(level, 0.85) * (MAX_RISE - MIN_RISE);
+          const rows = Math.max(1, Math.floor(riseHeight / 5));
           for (let row = 0; row < rows; row++) {
-            const alpha = Math.max(0.16, 0.78 - row * 0.03) * alphaScale;
+            const ageFade = Math.max(0.14, 1 - row / (rows + 1));
+            const alpha = ageFade * alphaScale * (0.55 + 0.45 * level);
             ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
-            ctx.fillRect(bandCells[cell].x, height - 2 - DOT_SIZE - row * 5, DOT_SIZE, DOT_SIZE);
+            const y = Math.round(height - 2 - DOT_SIZE - row * 5);
+            ctx.fillRect(cell.x, y, DOT_SIZE, DOT_SIZE);
+            if (cell.mirrorX !== cell.x) ctx.fillRect(cell.mirrorX, y, DOT_SIZE, DOT_SIZE);
           }
         }
       }
     } else {
       if (!hasAudio) {
-        particleBudget = 0;
+        for (let i = 0; i < halfCells.length; i++) halfCells[i].accum = 0;
       } else {
-        // Steady-state rate matches the particle lifetime; the deficit term
-        // refills the pool quickly when playback starts or the pool is drained.
-        const deficit = Math.max(0, TOTAL_PARTICLES - particles.length);
-        const expectedLife = Math.max(0.7, Math.min(PARTICLE_LIFETIME, 1.2));
-        const spawnRate = TOTAL_PARTICLES / expectedLife + deficit / 0.25;
-        particleBudget = Math.min(140, particleBudget + (dt / 1000) * spawnRate);
-        while (particleBudget >= 1 && particles.length < TOTAL_PARTICLES) {
-          particleBudget -= 1;
-          spawnParticle(Math.floor(Math.random() * bandCells.length));
+        const dtSec = dt / 1000;
+        for (let i = 0; i < halfCells.length; i++) {
+          const cell = halfCells[i];
+          const level = levels[cell.column];
+          const weight = Math.pow(level, 1.35);
+          const rate = BASE_EMIT + ENERGY_EMIT * weight;
+          cell.accum = Math.min(cell.accum + rate * dtSec, 4);
+          while (cell.accum >= 1) {
+            if (particles.length >= MAX_PARTICLES) {
+              cell.accum = 1;
+              break;
+            }
+            cell.accum -= 1;
+            emitPair(cell, level);
+          }
         }
       }
 
@@ -774,25 +776,11 @@
         }
         particle.wobble += particle.wobbleSpeed * dtScale;
         particle.y -= particle.speed * dtScale;
-        const barHeight = cellHeights[particle.cell];
-        const distance = particle.startY - particle.y;
-
-        let alpha = 1;
-        if (distance > barHeight) {
-          // Fade over a tail equal to the live band height: keeps the band
-          // dense, lets tall bands shed dots above the panel, and never ramps.
-          const tail = Math.max(12, barHeight);
-          alpha = 1 - (distance - barHeight) / tail;
-          if (alpha <= 0) {
-            particles[i] = particles[particles.length - 1];
-            particles.pop();
-            continue;
-          }
-        }
-        alpha *= Math.min(1, particle.life / particle.fadeIn);
-        alpha *= 0.88 + 0.12 * Math.sin(animationTime * 0.01 + particle.seed);
-        alpha = Math.max(0, Math.min(1, alpha)) * alphaScale;
-
+        const fadeIn = Math.min(1, particle.life / particle.fadeIn);
+        const fadeOut = Math.min(1, (1 - progress) * 2.1);
+        const shimmer = 0.86 + 0.14 * Math.sin(animationTime * 0.01 + particle.seed * 5);
+        let alpha = fadeIn * fadeOut * shimmer * (0.55 + 0.45 * particle.energy);
+        alpha = Math.max(0, Math.min(1, alpha * alphaScale));
         const x = Math.round(particle.x + Math.sin(particle.wobble) * particle.wobbleAmp);
         const y = Math.round(particle.y);
         ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
