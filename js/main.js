@@ -4,6 +4,8 @@ document.addEventListener("DOMContentLoaded", () => {
   /* Works filter */
   const filterButtons = Array.from(document.querySelectorAll(".filter-btn"));
   const workItems = Array.from(document.querySelectorAll(".work-item"));
+  const worksGrid = document.querySelector(".works-grid");
+  const musicSection = document.querySelector(".music-section");
   const emptyNotice = document.querySelector(".works-empty");
 
   if (filterButtons.length && workItems.length) {
@@ -16,13 +18,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (matches) visibleCount += 1;
       });
 
+      if (worksGrid) worksGrid.hidden = filter === "music";
+      if (musicSection) musicSection.hidden = !(filter === "all" || filter === "music");
+
       filterButtons.forEach((button) => {
         const isActive = button.dataset.filter === filter;
         button.classList.toggle("is-active", isActive);
         button.setAttribute("aria-pressed", String(isActive));
       });
 
-      if (emptyNotice) emptyNotice.hidden = visibleCount > 0;
+      if (emptyNotice) emptyNotice.hidden = visibleCount > 0 || filter === "music";
     };
 
     filterButtons.forEach((button) => {
@@ -40,6 +45,39 @@ document.addEventListener("DOMContentLoaded", () => {
       audioPlayers.forEach((other) => {
         if (other !== player && !other.paused) other.pause();
       });
+    });
+  });
+
+  /* Click-to-play YouTube cards (anchors still open YouTube without JS) */
+  document.querySelectorAll("a.work-card--video").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const videoId = link.dataset.videoId;
+      if (!videoId || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
+      event.preventDefault();
+
+      const card = document.createElement("article");
+      card.className = "work-card work-card--video";
+
+      const media = document.createElement("div");
+      media.className = "work-media work-media--video";
+
+      const iframe = document.createElement("iframe");
+      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+      iframe.title = link.dataset.videoTitle || "YouTube video";
+      iframe.loading = "lazy";
+      iframe.allow =
+        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "strict-origin-when-cross-origin";
+
+      media.appendChild(iframe);
+      card.appendChild(media);
+
+      const body = link.querySelector(".work-body");
+      if (body) card.appendChild(body.cloneNode(true));
+
+      link.replaceWith(card);
     });
   });
 

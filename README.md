@@ -1,6 +1,6 @@
 # redward.online
 
-Modernized, dependency-free static rebuild of Elliot Martz's portfolio site, ready for Cloudflare Pages.
+Modernized, dependency-free static site for Elliot Martz, built for Cloudflare Pages.
 
 The original Themefisher/Phantom-based version is preserved untouched at `phantom-main/phantom-main/redward-online` as a backup.
 
@@ -8,19 +8,23 @@ The original Themefisher/Phantom-based version is preserved untouched at `phanto
 
 ```
 redward-online/
-├── index.html              Home (hexagon menu)
-├── welcome.html ...        Content pages
-├── works.html              Filterable works grid (PDF / illustrations / music)
-├── dark-ages.html          Screenplay project page with PDF + page previews
-├── contact.html            Contact form (FormSubmit)
-├── thanks.html, 404.html   Utility pages
-├── css/styles.css          All styles (no Bootstrap/Sass build)
-├── js/main.js              Works filter, lightbox, single-audio playback
+├── index.html                Home (hexagon menu)
+├── welcome.html ...          Content pages
+├── works.html                Filterable works grid + Video cards + BRAINROT music player
+├── dark-ages.html            Screenplay project page with PDF + page previews
+├── contact.html              Contact form (FormSubmit)
+├── thanks.html, 404.html     Utility pages
+├── css/styles.css            All styles (no Bootstrap/Sass build)
+├── js/
+│   ├── main.js               Works filter, YouTube click-to-play, lightbox, audio exclusivity
+│   ├── music-data.js         Generated playlist metadata from MP3 ID3 tags
+│   └── music.js              Album tabs, track list, fixed bottom audio player
 ├── assets/
-│   ├── images/             Optimized WebP images + logo/favicon + JPEG OG banner
-│   ├── audio/              MP3s (kebab-case filenames)
-│   └── docs/               PDFs
-├── _headers                Cloudflare Pages security + cache headers
+│   ├── images/               Optimized WebP images, dark-ages pages, video thumbnails
+│   ├── audio/<release>/      BRAINROT MP3s organized by release (61 tracks)
+│   └── docs/                 dark-ages-blind.pdf
+├── tools/sync-music.py       Rebuilds js/music-data.js from MP3 ID3 tags
+├── _headers                  Cloudflare Pages security + cache headers
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -34,17 +38,17 @@ py -3 -m http.server 8000
 # or: npx serve .
 ```
 
-Then open <http://localhost:8000>.
+Then open <http://localhost:8000>. The music player and tracks work over `http://`; some browsers restrict audio/iframe behavior on `file://` URLs.
 
 ## Deploy to Cloudflare Pages
 
 ### Git integration (recommended)
 
-1. Create a Git repository containing this folder. If this folder is the repository root, use `/` as the output directory; if you put the repo at `F:\Projects\Web`, set the **root directory** to `redward-online` and the **output directory** to `/`.
+1. Create a Git repository containing this folder. If this folder is the repository root, use `/` as the output directory; if the repo is `F:\Projects\Web`, set the **root directory** to `redward-online` and the **output directory** to `/`.
 2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick the repo.
-3. Framework preset: **None**. Build command: leave blank. Output directory: `/` (or `.`, depending on the repo layout above).
-4. Deploy. Every push to the production branch redeploys automatically; pull requests get preview URLs.
-5. Under the project's **Custom domains**, add `redward.online` (and optionally `www.redward.online`). If the domain is not already on Cloudflare DNS, add the site to Cloudflare and update the nameservers at your registrar. TLS is automatic.
+3. Framework preset: **None**. Build command: leave blank. Output directory: `/` (or `.`).
+4. Deploy. Every push to the production branch redeploys automatically.
+5. Under the project's **Custom domains**, add `redward.online` and `www.redward.online`. See the troubleshooting section below if you get a DNS-record error.
 
 You can also upload directly without Git:
 
@@ -52,50 +56,87 @@ You can also upload directly without Git:
 npx wrangler pages deploy .
 ```
 
+### Custom domain error: "already has externally managed DNS records"
+
+This happens when the Cloudflare DNS zone for `redward.online` already contains an `A`, `AAAA`, or `CNAME` record for the hostname (usually carried over from the old site when the domain was imported). Pages/Workers wants to manage that hostname itself.
+
+1. Cloudflare dashboard → **redward.online** zone → **DNS → Records**.
+2. Delete existing **A**, **AAAA**, and **CNAME** records for `@` (`redward.online`) and for `www` if present. Also check for a `*` wildcard record. Keep `MX`, `TXT`, and other non-host records.
+3. Check **any old Worker/Pages project** under Workers & Pages: make sure `redward.online` is not still attached as a custom domain/route on another project. Remove it there if so.
+4. Go back to the current project:
+   - If its URL ends in `.pages.dev`: **Custom domains** tab → **Set up a custom domain**.
+   - If its URL ends in `.workers.dev`: this is a Worker project → **Settings → Domains & Routes → Add → Custom domain**.
+5. Enter `redward.online` (then repeat for `www.redward.online`). Cloudflare automatically creates the managed DNS record(s); don't recreate them manually.
+6. Wait a minute or two, then verify the project lists the custom domain as active. For `www`, set up a redirect to the apex domain if desired.
+
 ### Domain note
 
-The `.online` renewal at some registrars is around $35/yr. Porkbun currently lists regular renewal/transfer at about $28.84 (first year promo ~$1.96), and Cloudflare Registrar sells at wholesale cost. Wait until your promo period is over, then transfer near renewal (unlock domain, get auth code, 60-day ICANN rule) instead of paying the $35 renewal. Keep your cheap prepaid years.
+The `.online` renewal at some registrars is around $35/yr. Porkbun currently lists regular renewal/transfer at about $28.84, and Cloudflare Registrar sells at wholesale cost. Wait until your promo period is over, then transfer near renewal (unlock domain, auth code, 60-day ICANN rule) instead of paying the $35 renewal.
 
 ## Contact form
 
-`contact.html` uses [FormSubmit](https://formsubmit.co/) pointed at `elliotet@msn.com` — no backend required. **Submit the form once after deploying and click the confirmation link FormSubmit emails to that address**; after activation, messages are delivered normally. Subsequent submissions redirect to `https://redward.online/thanks.html` (the `_next` field). To swap providers, change the form `action` and hidden fields (e.g. Formspree/Netlify Forms).
+`contact.html` uses [FormSubmit](https://formsubmit.co/) pointed at `elliotet@msn.com` — no backend required. **Submit the form once after deploying and click the confirmation link FormSubmit emails to that address**; after activation, messages are delivered normally. Submissions redirect to `https://redward.online/thanks.html` (the `_next` field). To swap providers, change the form `action` and hidden fields (e.g. Formspree/Netlify Forms).
 
-Note: your phone number is public in `contact.html` and on the PDF cover page. Remove or replace it if you'd rather not have it scraped.
+Note: your phone number is public in `contact.html`. Remove or change it if you'd rather not have it scraped.
 
-## Adding works / media
+## Music player
 
-Edit `works.html` and drop files in the matching folder:
+The works page includes an embedded player for all BRAINROT releases:
 
-- **Music:** copy MP3s into `assets/audio/` (lowercase, hyphens, no spaces), then duplicate an audio card. `preload="none"` keeps the page light; only one track plays at a time.
-- **PDFs:** put files in `assets/docs/`. A PDF under 25 MiB can live in the Pages deployment directly (Pages limit is 25 MiB per file / 20,000 files). Link it with `target="_blank" rel="noopener"` and a separate `download` link. For larger PDFs or audio, use Cloudflare R2 (10 GB free, free egress) on a custom domain such as `media.redward.online`, or Internet Archive.
-- **YouTube:** a ready-to-uncomment card is at the bottom of the works grid in `works.html`. Add the `Video` filter button, paste the video ID into `https://www.youtube-nocookie.com/embed/VIDEO_ID`, and keep the `work-media--video` wrapper (16:9, lazy loading). The `_headers` CSP already allows `youtube-nocookie.com`/`youtube.com` frames.
-- **Images:** use WebP/JPEG; the grid is responsive. Add `loading="lazy"` for below-the-fold images.
+- Audio files live in `assets/audio/<release-slug>/<NN>-<track-slug>.mp3`.
+- Metadata and ordering come from each MP3's ID3 tags (`TIT2`, `TALB`, `TRCK`, `TPE1`).
+- The generated playlist lives in `js/music-data.js`; the player logic is in `js/music.js`.
+- Features: album tabs, Play album, click a track to play, prev/next, seek bar, auto-advance, single fixed bottom player, and Media Session support.
 
-Example YouTube card:
+**Adding or changing music:** drop tracks into the matching release folder (or create a new folder under `assets/audio/`), give each file proper ID3 title/track tags, then regenerate the data file:
+
+```sh
+py -3 tools/sync-music.py
+```
+
+The script reads tags, sorts by track number, URL-escapes filenames, preserves existing release order, and appends new releases alphabetically. Re-run it whenever you add tracks. The current library is 61 tracks / ~370 MB; all files are under Cloudflare Pages' 25 MiB per-file cap. If deployment uploads ever feel slow or you add much more music, move the MP3s to Cloudflare R2 (10 GB free, zero egress) on a custom domain such as `media.redward.online` and update the generated `src` paths to point there.
+
+## YouTube videos
+
+The works page has a **Video** filter with click-to-play cards; clicking a card swaps in a privacy-enhanced `youtube-nocookie.com` embed, while the no-JS fallback is a normal link to YouTube. Four videos are currently wired up:
+
+- Ghost (Music Video) — `05ig08DQA70`
+- The First Cause (Music Video) — `mqdPjhc_wW0`
+- DICHO//TOMY EP — `pikXPX0yuf8`
+- Racemic Bromo-DragonFLY — `PNrlmRvJ2l4`
+
+Channel: <https://www.youtube.com/@b-r-a-i-n-r-o-t>
+
+**Adding another video:** download a thumbnail to `assets/images/videos/<VIDEO_ID>.webp` (800×450 or 1280×720) and duplicate a video card in `works.html`:
 
 ```html
 <li class="work-item" data-category="video">
-  <article class="work-card">
-    <div class="work-media work-media--video">
-      <iframe src="https://www.youtube-nocookie.com/embed/VIDEO_ID" title="Video title" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  <a class="work-card work-card--video" href="https://www.youtube.com/watch?v=VIDEO_ID" data-video-id="VIDEO_ID" data-video-title="Video title" target="_blank" rel="noopener">
+    <div class="work-media">
+      <img src="assets/images/videos/VIDEO_ID.webp" alt="Video title thumbnail" loading="lazy" width="800" height="450">
+      <span class="work-tag">Video</span>
+      <span class="video-play" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg></span></span>
     </div>
     <div class="work-body">
       <h3>Video title</h3>
-      <p>Short description</p>
+      <p>BRAINROT · Watch on YouTube</p>
+      <span class="work-cta">Play video &rarr;</span>
     </div>
-  </article>
+  </a>
 </li>
 ```
 
-And add this filter button next to the others:
+The CSP in `_headers` already allows `youtube-nocookie.com` / `youtube.com` frames. If you add embeds from another service (Bandcamp, SoundCloud, Vimeo, etc.), add its domain to `frame-src` (and `script-src` if needed) in `_headers`.
 
-```html
-<button class="filter-btn" type="button" data-filter="video" aria-pressed="false">Video</button>
-```
+## PDFs / screenplay
+
+- The full script is `assets/docs/dark-ages-blind.pdf` (116 pages).
+- `assets/images/dark-ages/01.webp`–`10.webp` are preview renders of the first 10 pages and are also used for the works card + project gallery.
+- If the PDF is replaced, update the page count/description in `works.html`, `dark-ages.html`, and `sitemap`/README references, and re-render the preview images (e.g. with PyMuPDF + Pillow).
+
+PDFs under 25 MiB can live directly in the Pages deployment; larger files can go on Cloudflare R2 or Internet Archive and be linked instead.
 
 ## Updating content
 
 - Pages share the same header/footer/nav markup; if you add a new page, copy the structure from an existing one and add it to the nav, footer chain, and `sitemap.xml`.
-- Update `assets/docs/dark-ages-1-10.pdf` or page images to refresh the screenplay project.
-- If you add embeds from a new external service (Bandcamp, SoundCloud, Vimeo, etc.), update the `Content-Security-Policy` in `_headers` (`frame-src`, `script-src`) to allow that domain.
 - Preview locally → `git commit` → `git push`; Cloudflare Pages handles the rest.
