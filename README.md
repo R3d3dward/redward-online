@@ -16,9 +16,9 @@ redward-online/
 ├── thanks.html, 404.html     Utility pages
 ├── css/styles.css            All styles (no Bootstrap/Sass build)
 ├── js/
-│   ├── main.js               Works filter, YouTube click-to-play, lightbox, audio exclusivity
+│   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonial carousel
 │   ├── music-data.js         Generated playlist metadata from MP3 ID3 tags
-│   └── music.js              Album tabs, track list, fixed bottom audio player
+│   └── music.js              Persistent bottom audio player + works album/track controller
 ├── assets/
 │   ├── images/               Optimized WebP images, dark-ages pages, video thumbnails
 │   ├── audio/<release>/      BRAINROT MP3s organized by release (61 tracks)
@@ -75,9 +75,9 @@ The `.online` renewal at some registrars is around $35/yr. Porkbun currently lis
 
 ## Contact form
 
-`contact.html` uses [FormSubmit](https://formsubmit.co/) pointed at `elliotet@msn.com` — no backend required. **Submit the form once after deploying and click the confirmation link FormSubmit emails to that address**; after activation, messages are delivered normally. Submissions redirect to `https://redward.online/thanks.html` (the `_next` field). To swap providers, change the form `action` and hidden fields (e.g. Formspree/Netlify Forms).
+`contact.html` uses [FormSubmit](https://formsubmit.co/) — no backend required. The contact page no longer displays a phone number, email address, or website block; only the form, social links, and the joke copy remain. **Submit the form once after deploying and click the confirmation link FormSubmit emails to your inbox**; after activation, messages are delivered normally. Submissions redirect to `https://redward.online/thanks.html` (the `_next` field).
 
-Note: your phone number is public in `contact.html`. Remove or change it if you'd rather not have it scraped.
+Note: the form `action` still contains the destination email address in the HTML source so FormSubmit can deliver messages. After activation you can replace it with FormSubmit's random endpoint alias (`https://formsubmit.co/el/...`) to keep the address out of page source, or swap providers entirely.
 
 ## Music player
 
@@ -87,6 +87,7 @@ The works page includes an embedded player for all BRAINROT releases:
 - Metadata and ordering come from each MP3's ID3 tags (`TIT2`, `TALB`, `TRCK`, `TPE1`).
 - The generated playlist lives in `js/music-data.js`; the player logic is in `js/music.js`.
 - Features: album tabs, Play album, click a track to play, prev/next, seek bar, auto-advance, single fixed bottom player, and Media Session support.
+- The player is injected on every page and navigation uses lightweight PJAX in `js/main.js`, so audio keeps playing while moving between pages (with a normal full-page load fallback).
 
 **Adding or changing music:** drop tracks into the matching release folder (or create a new folder under `assets/audio/`), give each file proper ID3 title/track tags, then regenerate the data file:
 
@@ -135,6 +136,10 @@ The CSP in `_headers` already allows `youtube-nocookie.com` / `youtube.com` fram
 - If the PDF is replaced, update the page count/description in `works.html`, `dark-ages.html`, and `sitemap`/README references, and re-render the preview images (e.g. with PyMuPDF + Pillow).
 
 PDFs under 25 MiB can live directly in the Pages deployment; larger files can go on Cloudflare R2 or Internet Archive and be linked instead.
+
+## Testimonials carousel
+
+`testimonials.html` shows one testimonial at a time. Use the arrow buttons, numbered pills, keyboard Left/Right/Home/End, or swipe/drag the card. Prev/next clamp at the first and last entries so the sequence stays intact. The logic lives in `initTestimonialCarousel` in `js/main.js`.
 
 ## Updating content
 

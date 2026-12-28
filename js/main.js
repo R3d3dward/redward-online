@@ -1,14 +1,17 @@
-/* redward.online — small progressive enhancements, no dependencies. */
+/* redward.online — page enhancements, testimonial carousel, and PJAX navigation. */
 
-document.addEventListener("DOMContentLoaded", () => {
-  /* Works filter */
-  const filterButtons = Array.from(document.querySelectorAll(".filter-btn"));
-  const workItems = Array.from(document.querySelectorAll(".work-item"));
-  const worksGrid = document.querySelector(".works-grid");
-  const musicSection = document.querySelector(".music-section");
-  const emptyNotice = document.querySelector(".works-empty");
+(function () {
+  "use strict";
 
-  if (filterButtons.length && workItems.length) {
+  const initWorksFilter = () => {
+    const filterButtons = Array.from(document.querySelectorAll(".filter-btn"));
+    const workItems = Array.from(document.querySelectorAll(".work-item"));
+    const worksGrid = document.querySelector(".works-grid");
+    const musicSection = document.querySelector(".music-section");
+    const emptyNotice = document.querySelector(".works-empty");
+
+    if (!filterButtons.length || !workItems.length) return;
+
     const applyFilter = (filter) => {
       let visibleCount = 0;
 
@@ -35,56 +38,46 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     applyFilter("all");
-  }
+  };
 
-  /* Prevent multiple audio tracks playing at once */
-  const audioPlayers = Array.from(document.querySelectorAll("audio"));
+  const initVideoCards = () => {
+    document.querySelectorAll("a.work-card--video").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        const videoId = link.dataset.videoId;
+        if (!videoId || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
 
-  audioPlayers.forEach((player) => {
-    player.addEventListener("play", () => {
-      audioPlayers.forEach((other) => {
-        if (other !== player && !other.paused) other.pause();
+        event.preventDefault();
+
+        const card = document.createElement("article");
+        card.className = "work-card work-card--video";
+
+        const media = document.createElement("div");
+        media.className = "work-media work-media--video";
+
+        const iframe = document.createElement("iframe");
+        iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
+        iframe.title = link.dataset.videoTitle || "YouTube video";
+        iframe.loading = "lazy";
+        iframe.allow =
+          "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+        iframe.allowFullscreen = true;
+        iframe.referrerPolicy = "strict-origin-when-cross-origin";
+
+        media.appendChild(iframe);
+        card.appendChild(media);
+
+        const body = link.querySelector(".work-body");
+        if (body) card.appendChild(body.cloneNode(true));
+
+        link.replaceWith(card);
       });
     });
-  });
+  };
 
-  /* Click-to-play YouTube cards (anchors still open YouTube without JS) */
-  document.querySelectorAll("a.work-card--video").forEach((link) => {
-    link.addEventListener("click", (event) => {
-      const videoId = link.dataset.videoId;
-      if (!videoId || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const initLightbox = () => {
+    const lightbox = document.querySelector("#lightbox");
+    if (!lightbox || typeof lightbox.showModal !== "function") return;
 
-      event.preventDefault();
-
-      const card = document.createElement("article");
-      card.className = "work-card work-card--video";
-
-      const media = document.createElement("div");
-      media.className = "work-media work-media--video";
-
-      const iframe = document.createElement("iframe");
-      iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0`;
-      iframe.title = link.dataset.videoTitle || "YouTube video";
-      iframe.loading = "lazy";
-      iframe.allow =
-        "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-      iframe.allowFullscreen = true;
-      iframe.referrerPolicy = "strict-origin-when-cross-origin";
-
-      media.appendChild(iframe);
-      card.appendChild(media);
-
-      const body = link.querySelector(".work-body");
-      if (body) card.appendChild(body.cloneNode(true));
-
-      link.replaceWith(card);
-    });
-  });
-
-  /* Lightweight image lightbox using <dialog> (anchors still work without JS) */
-  const lightbox = document.querySelector("#lightbox");
-
-  if (lightbox && typeof lightbox.showModal === "function") {
     const lightboxImage = lightbox.querySelector("img");
     const lightboxCaption = lightbox.querySelector("figcaption");
     const closeButton = lightbox.querySelector(".lightbox-close");
@@ -113,5 +106,267 @@ document.addEventListener("DOMContentLoaded", () => {
     lightbox.addEventListener("click", (event) => {
       if (event.target === lightbox) closeLightbox();
     });
-  }
-});
+  };
+
+  const initTestimonialCarousel = () => {
+    const carousel = document.querySelector("[data-carousel]");
+    if (!carousel) return;
+
+    const viewport = carousel.querySelector(".testimonial-viewport");
+    const track = carousel.querySelector(".testimonial-track");
+    const slides = Array.from(carousel.querySelectorAll(".testimonial-slide"));
+    const pills = Array.from(carousel.querySelectorAll(".testimonial-pill"));
+    const prevBtn = carousel.querySelector("[data-carousel-prev]");
+    const nextBtn = carousel.querySelector("[data-carousel-next]");
+    const status = carousel.querySelector("[data-carousel-status]");
+
+    if (!viewport || !track || !slides.length) return;
+
+    let index = 0;
+    let dragStartX = null;
+    let dragDelta = 0;
+    let isDragging = false;
+
+    const clamp = (value) => Math.max(0, Math.min(slides.length - 1, value));
+
+    const setTransform = (offset = 0) => {
+      track.style.transform = `translate3d(calc(${index * -100}% + ${offset}px), 0, 0)`;
+    };
+
+    const update = () => {
+      setTransform(0);
+      slides.forEach((slide, slideIndex) => {
+        const active = slideIndex === index;
+        slide.classList.toggle("is-active", active);
+        slide.setAttribute("aria-hidden", String(!active));
+        if ("inert" in slide) slide.inert = !active;
+      });
+      pills.forEach((pill, pillIndex) => {
+        const active = pillIndex === index;
+        pill.classList.toggle("is-active", active);
+        pill.setAttribute("aria-pressed", String(active));
+      });
+      if (prevBtn) prevBtn.disabled = index === 0;
+      if (nextBtn) nextBtn.disabled = index === slides.length - 1;
+      if (status) {
+        const name = slides[index].querySelector("h2");
+        status.textContent = `Testimonial ${index + 1} of ${slides.length}${
+          name ? `: ${name.textContent}` : ""
+        }`;
+      }
+    };
+
+    const goTo = (target) => {
+      index = clamp(target);
+      update();
+    };
+
+    pills.forEach((pill, pillIndex) => {
+      pill.addEventListener("click", () => goTo(pillIndex));
+    });
+    if (prevBtn) prevBtn.addEventListener("click", () => goTo(index - 1));
+    if (nextBtn) nextBtn.addEventListener("click", () => goTo(index + 1));
+
+    viewport.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      dragStartX = event.clientX;
+      dragDelta = 0;
+      isDragging = true;
+      viewport.classList.add("is-dragging");
+      track.classList.add("is-dragging");
+      if (viewport.setPointerCapture) {
+        try {
+          viewport.setPointerCapture(event.pointerId);
+        } catch (error) {
+          /* Pointer capture is optional. */
+        }
+      }
+    });
+
+    viewport.addEventListener("pointermove", (event) => {
+      if (!isDragging || dragStartX === null) return;
+      dragDelta = event.clientX - dragStartX;
+      const atStart = index === 0 && dragDelta > 0;
+      const atEnd = index === slides.length - 1 && dragDelta < 0;
+      const offset = atStart || atEnd ? dragDelta * 0.35 : dragDelta;
+      setTransform(offset);
+    });
+
+    const endDrag = () => {
+      if (!isDragging) return;
+      isDragging = false;
+      dragStartX = null;
+      viewport.classList.remove("is-dragging");
+      track.classList.remove("is-dragging");
+      const threshold = Math.max(40, Math.min(90, (viewport.clientWidth || 600) * 0.16));
+      if (dragDelta < -threshold) index = clamp(index + 1);
+      else if (dragDelta > threshold) index = clamp(index - 1);
+      dragDelta = 0;
+      update();
+    };
+
+    viewport.addEventListener("pointerup", endDrag);
+    viewport.addEventListener("pointercancel", endDrag);
+    viewport.addEventListener("lostpointercapture", endDrag);
+
+    carousel.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        goTo(index - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        goTo(index + 1);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        goTo(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        goTo(slides.length - 1);
+      }
+    });
+
+    update();
+  };
+
+  const initPage = () => {
+    initWorksFilter();
+    initVideoCards();
+    initLightbox();
+    initTestimonialCarousel();
+  };
+
+  const META_SELECTORS = [
+    'meta[name="description"]',
+    'link[rel="canonical"]',
+    'meta[property="og:title"]',
+    'meta[property="og:description"]',
+    'meta[property="og:url"]',
+  ];
+
+  const syncMeta = (doc) => {
+    document.title = doc.title;
+    META_SELECTORS.forEach((selector) => {
+      const source = doc.querySelector(selector);
+      if (!source) return;
+      const existing = document.head.querySelector(selector);
+      const node = document.importNode(source, true);
+      if (existing) existing.replaceWith(node);
+      else document.head.appendChild(node);
+    });
+  };
+
+  let navigating = false;
+
+  const navigate = async (url, pushHistory) => {
+    if (navigating) return;
+    navigating = true;
+
+    try {
+      const response = await fetch(url, { headers: { "X-PJAX": "true" } });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const newMain = doc.querySelector("#main");
+      if (!newMain) throw new Error("Missing main content");
+
+      const currentMain = document.querySelector("#main");
+      const currentHeader = document.querySelector(".site-header");
+      const newHeader = doc.querySelector(".site-header");
+
+      if (newHeader) {
+        const headerNode = document.importNode(newHeader, true);
+        if (currentHeader) currentHeader.replaceWith(headerNode);
+        else document.body.insertBefore(headerNode, currentMain);
+      } else if (currentHeader) {
+        currentHeader.remove();
+      }
+
+      const mainNode = document.importNode(newMain, true);
+      currentMain.replaceWith(mainNode);
+
+      const currentFooter = document.querySelector(".site-footer");
+      const newFooter = doc.querySelector(".site-footer");
+      if (newFooter) {
+        const footerNode = document.importNode(newFooter, true);
+        if (currentFooter) currentFooter.replaceWith(footerNode);
+        else document.body.insertBefore(footerNode, document.querySelector("#player-bar") || null);
+      } else if (currentFooter) {
+        currentFooter.remove();
+      }
+
+      const hadPlayer = document.body.classList.contains("has-player");
+      document.body.className = doc.body.className;
+      if (hadPlayer) document.body.classList.add("has-player");
+
+      syncMeta(doc);
+
+      if (pushHistory) history.pushState({}, "", url);
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      initPage();
+      document.dispatchEvent(new CustomEvent("redward:pagechange"));
+
+      const heading = document.querySelector("#main h1");
+      if (heading) {
+        heading.setAttribute("tabindex", "-1");
+        heading.focus({ preventScroll: true });
+      }
+    } catch (error) {
+      window.location.href = url;
+    } finally {
+      navigating = false;
+    }
+  };
+
+  const initPjax = () => {
+    history.replaceState({}, "", window.location.href);
+
+    document.addEventListener("click", (event) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
+        return;
+      }
+
+      const link = event.target.closest("a[href]");
+      if (!link) return;
+
+      const target = link.getAttribute("target");
+      if (target && target !== "_self") return;
+      if (link.hasAttribute("download")) return;
+      if (link.dataset.lightbox !== undefined) return;
+      if (link.classList.contains("work-card--video")) return;
+
+      const href = link.getAttribute("href");
+      if (!href || href.startsWith("#") || href.startsWith("mailto:") || href.startsWith("tel:")) {
+        return;
+      }
+
+      const url = new URL(link.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (!url.pathname.endsWith(".html") && !url.pathname.endsWith("/")) return;
+
+      if (url.pathname === window.location.pathname && url.search === window.location.search) {
+        event.preventDefault();
+        window.scrollTo({ top: 0, behavior: "auto" });
+        return;
+      }
+
+      event.preventDefault();
+      navigate(url.href, true);
+    });
+
+    window.addEventListener("popstate", () => {
+      navigate(window.location.href, false);
+    });
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    initPage();
+    initPjax();
+  });
+})();

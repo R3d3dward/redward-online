@@ -189,7 +189,6 @@
         </noscript>
       </section>
     </div>
-  </main>
 
   <dialog class="lightbox" id="lightbox" aria-label="Image preview">
     <button class="lightbox-close" type="button" aria-label="Close preview">&times;</button>
@@ -199,39 +198,8 @@
     </figure>
   </dialog>
 
-  <div class="player-bar" id="player-bar" aria-label="Music player" hidden>
-    <div class="container player-inner">
-      <div class="player-now">
-        <span class="player-hex" aria-hidden="true">
-          <svg viewBox="0 0 24 24"><path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/></svg>
-        </span>
-        <div class="player-text">
-          <p class="player-track" id="player-track">Anyone can shoot at cops, it's legal</p>
-          <p class="player-album" id="player-album">Cute and Quirky Beats for Inspiring Political Violence</p>
-        </div>
-      </div>
+  </main>
 
-      <div class="player-controls">
-        <button class="player-btn" id="prev-track" type="button" aria-label="Previous track" title="Previous track">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM9 12l10-7v14z"/></svg>
-        </button>
-        <button class="player-btn player-btn--play" id="play-toggle" type="button" aria-label="Play" title="Play">
-          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7Z"/></svg>
-          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
-        </button>
-        <button class="player-btn" id="next-track" type="button" aria-label="Next track" title="Next track">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM15 12L5 5v14z"/></svg>
-        </button>
-      </div>
-
-      <div class="player-timeline">
-        <span id="current-time">0:00</span>
-        <input class="player-seek" id="seek-bar" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek through track">
-        <span id="duration">0:00</span>
-      </div>
-    </div>
-    <audio id="audio" preload="none"></audio>
-  </div>
 
   <footer class="site-footer">
     <div class="container">
@@ -243,8 +211,8 @@
     </div>
   </footer>
 
-  <script src="js/main.js" defer></script>
   <script src="js/music-data.js" defer></script>
   <script src="js/music.js" defer></script>
+  <script src="js/main.js" defer></script>
 </body>
 </html>
