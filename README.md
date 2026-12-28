@@ -16,7 +16,7 @@ redward-online/
 ├── thanks.html, 404.html     Utility pages
 ├── css/styles.css            All styles (no Bootstrap/Sass build)
 ├── js/
-│   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonial carousel
+│   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonials column
 │   ├── music-data.js         Generated playlist metadata from MP3 ID3 tags
 │   └── music.js              Persistent bottom audio player + works album/track controller
 ├── assets/
@@ -137,9 +137,9 @@ The CSP in `_headers` already allows `youtube-nocookie.com` / `youtube.com` fram
 
 PDFs under 25 MiB can live directly in the Pages deployment; larger files can go on Cloudflare R2 or Internet Archive and be linked instead.
 
-## Testimonials carousel
+## Testimonials
 
-`testimonials.html` shows one testimonial at a time. Use the arrow buttons, numbered pills, keyboard Left/Right/Home/End, or swipe/drag the card. Prev/next clamp at the first and last entries so the sequence stays intact. The logic lives in `initTestimonialCarousel` in `js/main.js`.
+`testimonials.html` lists all testimonials in a single vertical column of cards so the full sequence reads top to bottom.
 
 ## Updating content
 
