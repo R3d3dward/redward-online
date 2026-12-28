@@ -539,10 +539,11 @@
   // PARTICLE_LIFETIME is the maximum particle age, RISE_SPEED is how fast
   // particles climb (px per 60fps frame), and FADE_TAIL is how far above the
   // live bar height a particle drifts while fading out.
-  const TOTAL_PARTICLES = 3600;
-  const PARTICLE_LIFETIME = 2.8; // seconds
-  const RISE_SPEED = 1.0; // pixels per 60fps frame
-  const FADE_TAIL = 60; // pixels above the bar
+  const TOTAL_PARTICLES = 6000;
+  const PARTICLE_LIFETIME = 3.8; // seconds, maximum particle age
+  const RISE_SPEED = 0.42; // pixels per 60fps frame inside the band
+  const FADE_TAIL = 55; // pixels above the band where particles fade and accelerate
+  const BAND_FLOOR = 8; // minimum continuous band height (px) while playing
   const COLUMN_COUNT = 64;
   const BAR_MAX_HEIGHT = 62;
   const DOT_SIZE = 2;
@@ -550,7 +551,10 @@
 
   const levels = new Array(COLUMN_COUNT).fill(0);
   const targets = new Array(COLUMN_COUNT).fill(0);
-  const weights = new Array(COLUMN_COUNT).fill(0);
+  const smoothPass = new Array(COLUMN_COUNT).fill(0);
+  const smoothLevels = new Array(COLUMN_COUNT).fill(0);
+  let bandCells = [];
+  let cellHeights = [];
   const particles = [];
   const binRanges = [];
 
@@ -587,12 +591,27 @@
   let visualizerDpr = 1;
   let frequencyData = null;
   let particleBudget = 0;
-  let idlePhase = 1.2;
   let lastFrameTime = 0;
   let lastReducedDraw = 0;
   let animationTime = 0;
   let baselineGradient = null;
   let baselineGradientWidth = 0;
+
+  const rebuildBandCells = () => {
+    const count = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
+    const offset = (visualizerWidth - count * DOT_PITCH_X) / 2;
+    bandCells = new Array(count);
+    for (let cell = 0; cell < count; cell++) {
+      const x = offset + cell * DOT_PITCH_X;
+      const normalized = (x + DOT_SIZE / 2) / visualizerWidth;
+      const distance = Math.min(1, Math.abs(normalized - 0.5) * 2);
+      const position = centerIndex - distance * centerIndex;
+      const i0 = Math.max(0, Math.min(COLUMN_COUNT - 1, Math.floor(position)));
+      const i1 = Math.min(COLUMN_COUNT - 1, i0 + 1);
+      bandCells[cell] = { x, i0, i1, frac: position - i0 };
+    }
+    cellHeights = new Array(count).fill(0);
+  };
 
   const resizeVisualizer = () => {
     if (!canvas) return;
@@ -607,19 +626,15 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     baselineGradient = null;
+    rebuildBandCells();
   };
 
-  const spawnParticle = (column) => {
-    if (particles.length >= TOTAL_PARTICLES) return;
-    const columnWidth = visualizerWidth / COLUMN_COUNT;
-    const cells = Math.max(1, Math.floor(columnWidth / DOT_PITCH_X));
-    const cell = Math.floor(Math.random() * cells);
-    const baseX =
-      column * columnWidth + (columnWidth - cells * DOT_PITCH_X) / 2 + cell * DOT_PITCH_X;
+  const spawnParticle = (cell) => {
+    if (particles.length >= TOTAL_PARTICLES || !bandCells[cell]) return;
     const startY = visualizerHeight - DOT_SIZE - 2;
     particles.push({
-      column,
-      x: baseX,
+      cell,
+      x: bandCells[cell].x,
       y: startY,
       startY,
       speed: RISE_SPEED * (0.85 + Math.random() * 0.3),
@@ -676,16 +691,10 @@
         const level = (average * 0.45 + peak * 0.55) / 255;
         targets[column] = Math.max(0, Math.min(1, Math.pow(level, 1.1) * 1.7));
       } else {
-        const distance = Math.abs(column - centerIndex) / centerIndex;
-        const wave =
-          Math.sin(idlePhase + column * 0.3) * 0.5 +
-          Math.sin(idlePhase * 0.62 - column * 0.18) * 0.3 +
-          Math.sin(idlePhase * 1.35 + column * 0.68) * 0.2;
-        targets[column] = Math.max(0.02, (0.17 + wave * 0.11) * (1 - distance * 0.5));
+        targets[column] = 0;
       }
     }
 
-    if (!hasAudio && !reducedMotion) idlePhase += 0.045 * dtScale;
     if (!reducedMotion) animationTime += dt;
 
     for (let column = 0; column < COLUMN_COUNT; column++) {
@@ -694,56 +703,59 @@
       levels[column] += (target - levels[column]) * Math.min(1, rate * dtScale * 1.6);
     }
 
+    // Blur the spectrum horizontally and resample it per lattice cell so the
+    // visualizer reads as one continuous band instead of discrete bars.
+    for (let column = 0; column < COLUMN_COUNT; column++) {
+      const prev = levels[Math.max(0, column - 1)];
+      const next = levels[Math.min(COLUMN_COUNT - 1, column + 1)];
+      smoothPass[column] = (prev + levels[column] * 2 + next) * 0.25;
+    }
+    for (let column = 0; column < COLUMN_COUNT; column++) {
+      const prev = smoothPass[Math.max(0, column - 1)];
+      const next = smoothPass[Math.min(COLUMN_COUNT - 1, column + 1)];
+      smoothLevels[column] = (prev + smoothPass[column] * 2 + next) * 0.25;
+    }
+    for (let cell = 0; cell < bandCells.length; cell++) {
+      const info = bandCells[cell];
+      const a = smoothLevels[info.i0];
+      const level = a + (smoothLevels[info.i1] - a) * info.frac;
+      cellHeights[cell] = Math.max(
+        BAND_FLOOR,
+        Math.min(BAR_MAX_HEIGHT, level * BAR_MAX_HEIGHT)
+      );
+    }
+
     ctx.setTransform(visualizerDpr, 0, 0, visualizerDpr, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
 
     if (reducedMotion) {
-      // Static dot-matrix fallback for reduced-motion users.
-      const latticeCount = Math.max(1, Math.floor(width / DOT_PITCH_X));
-      const latticeOffset = (width - latticeCount * DOT_PITCH_X) / 2;
-      for (let cell = 0; cell < latticeCount; cell++) {
-        const cellX = latticeOffset + cell * DOT_PITCH_X;
-        const freqColumn = Math.min(
-          COLUMN_COUNT - 1,
-          Math.max(0, Math.floor(((cellX + DOT_SIZE / 2) / width) * COLUMN_COUNT))
-        );
-        const rows = Math.floor((levels[freqColumn] * BAR_MAX_HEIGHT) / 5);
-        for (let row = 0; row < rows; row++) {
-          const alpha = Math.max(0.18, 0.72 - row * 0.03);
-          ctx.fillStyle = "rgba(250, 120, 108, " + alpha + ")";
-          ctx.fillRect(cellX, height - 2 - DOT_SIZE - row * 5, DOT_SIZE, DOT_SIZE);
+      // Static dot-band fallback for reduced-motion users; only while audio plays.
+      if (hasAudio) {
+        for (let cell = 0; cell < bandCells.length; cell++) {
+          const rows = Math.floor(cellHeights[cell] / 5);
+          for (let row = 0; row < rows; row++) {
+            const alpha = Math.max(0.18, 0.78 - row * 0.03);
+            ctx.fillStyle = "rgba(255, 132, 114, " + alpha + ")";
+            ctx.fillRect(bandCells[cell].x, height - 2 - DOT_SIZE - row * 5, DOT_SIZE, DOT_SIZE);
+          }
         }
       }
     } else {
-      let spawnRate = 26;
-      if (hasAudio) {
+      if (!hasAudio) {
+        particleBudget = 0;
+      } else {
         // Steady-state rate matches the particle lifetime; the deficit term
         // refills the pool quickly when playback starts or the pool is drained.
         const deficit = Math.max(0, TOTAL_PARTICLES - particles.length);
-        spawnRate = TOTAL_PARTICLES / PARTICLE_LIFETIME + deficit / 0.45;
-      }
-      particleBudget = Math.min(32, particleBudget + (dt / 1000) * spawnRate);
-
-      let totalWeight = 0;
-      for (let column = 0; column < COLUMN_COUNT; column++) {
-        weights[column] = levels[column] + 0.04;
-        totalWeight += weights[column];
-      }
-
-      while (particleBudget >= 1 && particles.length < TOTAL_PARTICLES) {
-        particleBudget -= 1;
-        let pick = Math.random() * totalWeight;
-        let chosen = COLUMN_COUNT - 1;
-        for (let column = 0; column < COLUMN_COUNT; column++) {
-          pick -= weights[column];
-          if (pick <= 0) {
-            chosen = column;
-            break;
-          }
+        const expectedLife = Math.max(0.9, Math.min(PARTICLE_LIFETIME, 2.2));
+        const spawnRate = TOTAL_PARTICLES / expectedLife + deficit / 0.35;
+        particleBudget = Math.min(110, particleBudget + (dt / 1000) * spawnRate);
+        while (particleBudget >= 1 && particles.length < TOTAL_PARTICLES) {
+          particleBudget -= 1;
+          spawnParticle(Math.floor(Math.random() * bandCells.length));
         }
-        spawnParticle(chosen);
       }
 
       for (let i = particles.length - 1; i >= 0; i--) {
@@ -755,10 +767,13 @@
           particles.pop();
           continue;
         }
-        particle.y -= particle.speed * dtScale;
         particle.wobble += particle.wobbleSpeed * dtScale;
+        const barHeight = cellHeights[particle.cell];
+        const distanceBefore = particle.startY - particle.y;
+        const overBefore = Math.max(0, distanceBefore - barHeight);
+        const speedFactor = 1 + Math.min(1, overBefore / FADE_TAIL) * 3.2;
+        particle.y -= particle.speed * speedFactor * dtScale;
         const distance = particle.startY - particle.y;
-        const barHeight = levels[particle.column] * BAR_MAX_HEIGHT;
 
         let alpha = 1;
         if (distance > barHeight) {
