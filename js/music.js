@@ -542,7 +542,7 @@
   // BASE_EMIT / ENERGY_EMIT set emission (mirrored particle pairs per second
   // per lattice cell) at silence and at full spectrum energy.
   // PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
-  const MAX_PARTICLES = 5200;
+  const MAX_PARTICLES = 10000;
   const PARTICLE_LIFETIME = 5.2; // seconds, maximum particle age
   const RISE_SPEED = 0.42; // pixels per 60fps frame, constant per particle
   const MIN_RISE = 10; // pixels climbed by the quietest bins
