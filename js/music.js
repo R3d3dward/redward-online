@@ -342,9 +342,13 @@
   });
 
   document.addEventListener("click", (event) => {
-    if (playerBar.classList.contains("is-expanded") && !playerBar.contains(event.target)) {
-      setLibraryOpen(false);
-    }
+    if (!playerBar.classList.contains("is-expanded")) return;
+    // Album tab clicks rebuild the tab list, detaching the clicked button before
+    // the event bubbles here; the composed path still includes the player bar.
+    const path = typeof event.composedPath === "function" ? event.composedPath() : [];
+    const targetInside =
+      event.target && event.target.nodeType ? playerBar.contains(event.target) : false;
+    if (!path.includes(playerBar) && !targetInside) setLibraryOpen(false);
   });
 
   libraryPlayAlbum.addEventListener("click", () => {
@@ -448,7 +452,11 @@
   /* ---------- Particle EQ visualizer ---------- */
 
   const COLUMN_COUNT = 64;
-  const MAX_PARTICLES = 190;
+  const MAX_PARTICLES = 220;
+  const BAR_MAX_HEIGHT = 58;
+  const DOT_SIZE = 2;
+  const DOT_PITCH_X = 5;
+  const DOT_PITCH_Y = 4;
   const levels = new Array(COLUMN_COUNT).fill(0);
   const targets = new Array(COLUMN_COUNT).fill(0);
   const particles = [];
@@ -490,8 +498,7 @@
   let idlePhase = 1.2;
   let lastFrameTime = 0;
   let lastReducedDraw = 0;
-  let barGradient = null;
-  let barGradientHeight = 0;
+  let animationTime = 0;
   let baselineGradient = null;
   let baselineGradientWidth = 0;
 
@@ -507,7 +514,6 @@
     visualizerDpr = dpr;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
-    barGradient = null;
     baselineGradient = null;
   };
 
@@ -515,16 +521,16 @@
     if (particles.length >= MAX_PARTICLES) return;
     const columnWidth = visualizerWidth / COLUMN_COUNT;
     particles.push({
-      x: (column + 0.5) * columnWidth + (Math.random() - 0.5) * columnWidth * 1.5,
-      y: visualizerHeight + 2,
-      vx: (Math.random() - 0.5) * 0.4 * (1 + level),
-      vy: -(0.4 + Math.random() * 0.85 + level * 2.3),
+      x: (column + 0.5) * columnWidth + (Math.random() - 0.5) * columnWidth * 1.4,
+      y: visualizerHeight - 2 - level * BAR_MAX_HEIGHT,
+      vx: (Math.random() - 0.5) * 0.32,
+      vy: -(0.3 + Math.random() * 0.55 + level * 1.35),
       life: 0,
-      maxLife: 44 + Math.random() * 44 + level * 34,
-      size: 0.75 + Math.random() * 1.5 + level * 1.3,
-      heat: 0.3 + level * 0.7,
+      maxLife: 70 + Math.random() * 80 + level * 50,
+      size: 1 + Math.random() * 1.1 + level * 0.7,
+      heat: 0.25 + level * 0.75,
       wobble: Math.random() * Math.PI * 2,
-      wobbleSpeed: 0.02 + Math.random() * 0.04,
+      wobbleSpeed: 0.012 + Math.random() * 0.028,
     });
   };
 
@@ -584,6 +590,7 @@
     energy /= COLUMN_COUNT;
 
     if (!hasAudio && !reducedMotion) idlePhase += 0.045 * dtScale;
+    if (!reducedMotion) animationTime += dt;
 
     for (let column = 0; column < COLUMN_COUNT; column++) {
       const target = targets[column];
@@ -596,33 +603,46 @@
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
 
-    if (!barGradient || barGradientHeight !== height) {
-      barGradient = ctx.createLinearGradient(0, height, 0, height - Math.min(44, height * 0.7));
-      barGradient.addColorStop(0, "rgba(255, 128, 112, 0.95)");
-      barGradient.addColorStop(0.4, "rgba(250, 104, 98, 0.48)");
-      barGradient.addColorStop(1, "rgba(250, 104, 98, 0)");
-      barGradientHeight = height;
-    }
+    const phase = reducedMotion ? 1.7 : animationTime * 0.0042;
 
-    const columnWidth = width / COLUMN_COUNT;
-    const maxBarHeight = Math.min(46, height * 0.64);
-    const barWidth = Math.max(1.5, columnWidth * 0.56);
-    ctx.fillStyle = barGradient;
-    for (let column = 0; column < COLUMN_COUNT; column++) {
-      const barHeight = Math.max(1.5, levels[column] * maxBarHeight);
-      const x = column * columnWidth + (columnWidth - barWidth) / 2;
-      const y = height - barHeight;
-      if (ctx.roundRect) {
-        ctx.beginPath();
-        ctx.roundRect(x, y, barWidth, barHeight, barWidth / 2);
-        ctx.fill();
-      } else {
-        ctx.fillRect(x, y, barWidth, barHeight);
+    // EQ bars built entirely from small pixel dots on a fixed lattice.
+    const latticeCount = Math.max(1, Math.floor(width / DOT_PITCH_X));
+    const latticeOffset = (width - latticeCount * DOT_PITCH_X) / 2;
+    for (let cell = 0; cell < latticeCount; cell++) {
+      const cellX = latticeOffset + cell * DOT_PITCH_X;
+      const freqColumn = Math.min(
+        COLUMN_COUNT - 1,
+        Math.max(0, Math.floor(((cellX + DOT_SIZE / 2) / width) * COLUMN_COUNT))
+      );
+      const level = levels[freqColumn];
+      const barHeight = level * BAR_MAX_HEIGHT;
+      if (barHeight < 1) continue;
+      const rowsFloat = barHeight / DOT_PITCH_Y;
+      const fullRows = Math.floor(rowsFloat);
+      const partial = rowsFloat - fullRows;
+      const rows = fullRows + (partial > 0.25 ? 1 : 0);
+      if (!rows) continue;
+      for (let row = 0; row < rows; row++) {
+        const isTop = row === rows - 1;
+        const seed = cell * 12.9898 + row * 78.233;
+        if (isTop && !reducedMotion && Math.sin(phase * 2.6 + seed * 1.9) < -0.72) continue;
+        const shimmer = Math.sin(phase * (1.9 + (row % 3) * 0.65) + seed * 0.85);
+        let alpha = 0.56 + 0.26 * shimmer;
+        if (isTop) alpha += 0.24;
+        if (isTop && partial > 0.25) alpha *= Math.max(0.35, partial);
+        alpha = Math.max(0.08, Math.min(1, alpha));
+        const lift = reducedMotion ? 0 : Math.sin(phase * 1.5 + seed) * 0.6;
+        const x = Math.round(cellX + (reducedMotion ? 0 : Math.round(lift * 0.35)));
+        const y = Math.round(height - 2 - row * DOT_PITCH_Y - DOT_SIZE + lift);
+        const green = isTop ? 168 : 104;
+        const blue = isTop ? 134 : 98;
+        ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha + ")";
+        ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
       }
     }
 
     if (!reducedMotion) {
-      const spawnRate = hasAudio ? 150 : 28;
+      const spawnRate = hasAudio ? 130 : 24;
       particleBudget += Math.min(2.4, dtScale) * (spawnRate / 60) * (hasAudio ? 0.7 + energy * 1.5 : 1);
       while (particleBudget >= 1 && particles.length < MAX_PARTICLES) {
         particleBudget -= 1;
@@ -650,31 +670,18 @@
           continue;
         }
         particle.wobble += particle.wobbleSpeed * dtScale;
-        particle.x += (particle.vx + Math.sin(particle.wobble) * 0.3) * dtScale;
+        particle.x += (particle.vx + Math.sin(particle.wobble) * 0.22) * dtScale;
         particle.y += particle.vy * dtScale;
-        particle.vy *= Math.pow(0.994, dtScale);
+        particle.vy *= Math.pow(0.998, dtScale);
 
         const progress = particle.life / particle.maxLife;
         const fade = Math.sin(Math.min(1, progress) * Math.PI);
-        const alpha = Math.max(0, Math.min(1, fade * (0.36 + particle.heat * 0.64)));
-        const radius = particle.size * (0.75 + (1 - progress) * 0.45);
-        const green = Math.round(100 + particle.heat * 95);
-        const blue = Math.round(94 + particle.heat * 50);
-
-        ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha * 0.2 + ")";
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, radius * 3.2, 0, Math.PI * 2);
-        ctx.fill();
-
+        const alpha = Math.max(0, Math.min(1, fade * (0.4 + particle.heat * 0.6)));
+        const pixel = Math.max(1, Math.round(particle.size));
+        const green = Math.round(104 + particle.heat * 80);
+        const blue = Math.round(98 + particle.heat * 36);
         ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha + ")";
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, radius, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "rgba(255, 244, 236, " + alpha * 0.72 + ")";
-        ctx.beginPath();
-        ctx.arc(particle.x, particle.y, radius * 0.42, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(Math.round(particle.x), Math.round(particle.y), pixel, pixel);
       }
     }
 

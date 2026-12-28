@@ -97,7 +97,7 @@ The works page includes an embedded player for all BRAINROT releases:
 py -3 tools/sync-music.py
 ```
 
-The script reads tags, sorts by track number, URL-escapes filenames, preserves existing release order, and appends new releases alphabetically. Re-run it whenever you add tracks. The current library is 61 tracks / ~370 MB; all files are under Cloudflare Pages' 25 MiB per-file cap. If deployment uploads ever feel slow or you add much more music, move the MP3s to Cloudflare R2 (10 GB free, zero egress) on a custom domain such as `media.redward.online` and update the generated `src` paths to point there.
+The script reads tags, sorts tracks by track number, URL-escapes filenames, and orders releases newest-first by release date. Existing releases use dates in the script's `RELEASE_DATES` map (their ID3 tags only store a year); new releases fall back to the ID3 `TDRC`/`TYER` year and then to album title. Re-run it whenever you add tracks. The player defaults to the newest release (currently *The Twelve*). The current library is 61 tracks / ~370 MB; all files are under Cloudflare Pages' 25 MiB per-file cap. If deployment uploads ever feel slow or you add much more music, move the MP3s to Cloudflare R2 (10 GB free, zero egress) on a custom domain such as `media.redward.online` and update the generated `src` paths to point there.
 
 ## YouTube videos
 

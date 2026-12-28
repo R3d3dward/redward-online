@@ -6,8 +6,10 @@ Usage (from the redward-online folder):
 
 Each immediate subfolder of assets/audio is treated as one release. MP3s are
 sorted by their ID3 track number (TRCK), and titles/album names come from the
-ID3 tags (TIT2/TALB). Existing release order is preserved; new releases are
-appended alphabetically. Filenames are URL-escaped automatically.
+ID3 tags (TIT2/TALB). Releases are sorted newest-first by release date:
+RELEASE_DATES below pinpoints releases whose ID3 tags only carry a year
+(TYER); anything not listed falls back to its ID3 TDRC/TYER year, then to
+its album title. Filenames are URL-escaped automatically.
 """
 
 from pathlib import Path
@@ -19,6 +21,20 @@ import struct
 SITE = Path(__file__).resolve().parent.parent
 AUDIO_DIR = SITE / "assets" / "audio"
 DATA_FILE = SITE / "js" / "music-data.js"
+
+# Newest-first release dates. TYER only stores a year, which cannot order
+# releases from the same year, so existing releases use their first public
+# upload date. Add entries here (ISO YYYY-MM-DD) when a release needs finer
+# ordering than its year tag; otherwise the TDRC/TYER tag is used.
+RELEASE_DATES = {
+    "the-twelve": "2026-08-30",
+    "the-beast-ep": "2026-07-05",
+    "dichotomy-ep": "2025-12-27",
+    "ricinus-communis-l": "2024-05-17",
+    "strength-and-fear": "2024-04-04",
+    "ipseity-disturbance": "2023-05-27",
+    "cute-and-quirky-beats": "2023-05-14",
+}
 
 
 def synchsafe(value):
@@ -74,19 +90,9 @@ def slugify(value):
     return value or "release"
 
 
-def existing_album_order():
-    if not DATA_FILE.exists():
-        return []
-    text = DATA_FILE.read_text(encoding="utf-8")
-    try:
-        payload = json.loads(text[text.index("{") : text.rindex(";")])
-        return [album["id"] for album in payload.get("albums", [])]
-    except Exception:
-        return []
-
-
 def main():
     albums = {}
+    album_dates = {}
     artist = ""
 
     folders = sorted(
@@ -101,12 +107,14 @@ def main():
         album_id = slugify(folder.name)
         album_title = None
         tracks = []
+        date_tag = ""
 
         for path in files:
             tags = read_tags(path)
             title = tags.get("TIT2") or path.stem
             album_title = album_title or tags.get("TALB") or folder.name
             artist = artist or tags.get("TPE1") or ""
+            date_tag = date_tag or tags.get("TDRC") or tags.get("TYER") or ""
             match = re.match(r"\s*(\d+)", tags.get("TRCK", ""))
             track_no = int(match.group(1)) if match else 999
             tracks.append((track_no, title.lower(), title, path))
@@ -124,9 +132,17 @@ def main():
             "tracks": album_tracks,
         }
 
-    order = existing_album_order()
-    ordered_ids = [album_id for album_id in order if album_id in albums]
-    ordered_ids += sorted(album_id for album_id in albums if album_id not in ordered_ids)
+        date_match = re.match(r"\s*(\d{4})(?:-(\d{2})-(\d{2}))?", date_tag)
+        if date_match and date_match.group(2) and date_match.group(3):
+            tag_date = f"{date_match.group(1)}-{date_match.group(2)}-{date_match.group(3)}"
+        elif date_match:
+            tag_date = date_match.group(1) + "-01-01"
+        else:
+            tag_date = ""
+        album_dates[album_id] = RELEASE_DATES.get(album_id, tag_date)
+
+    ordered_ids = sorted(albums, key=lambda a_id: albums[a_id]["title"].lower())
+    ordered_ids.sort(key=lambda a_id: album_dates.get(a_id, ""), reverse=True)
 
     payload = {
         "artist": artist or "BRAINROT",

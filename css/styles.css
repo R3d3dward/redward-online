@@ -2015,11 +2015,11 @@ body.has-player {
   bottom: 0;
   left: 0;
   z-index: 0;
-  height: 76px;
+  height: 260px;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to top, #000 58%, transparent 100%);
-  mask-image: linear-gradient(to top, #000 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
 }
 
 #player-visualizer {
@@ -2523,7 +2523,7 @@ body.has-player {
   }
 
   .player-visualizer {
-    height: 98px;
+    height: 230px;
   }
 
   .player-inner {

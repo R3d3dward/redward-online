@@ -3,82 +3,52 @@ window.MUSIC_LIBRARY = {
   "artist": "BRAINROT",
   "albums": [
     {
-      "id": "cute-and-quirky-beats",
-      "title": "Cute and Quirky Beats for Inspiring Political Violence",
+      "id": "the-twelve",
+      "title": "The Twelve",
       "tracks": [
         {
-          "title": "Anyone can shoot at cops, it's legal",
-          "src": "assets/audio/cute-and-quirky-beats/01-anyone-can-shoot-at-cops-its-legal.mp3"
+          "title": "The Bounty",
+          "src": "assets/audio/the-twelve/01-the-bounty.mp3"
         },
         {
-          "title": "Jokerfied and Breedable",
-          "src": "assets/audio/cute-and-quirky-beats/02-jokerfied-and-breedable.mp3"
+          "title": "Interrogative Logic",
+          "src": "assets/audio/the-twelve/02-interrogative-logic.mp3"
         },
         {
-          "title": "WOW THIS HURTS",
-          "src": "assets/audio/cute-and-quirky-beats/03-wow-this-hurts.mp3"
+          "title": "Simon Magus",
+          "src": "assets/audio/the-twelve/03-simon-magus.mp3"
         },
         {
-          "title": "Information Threat",
-          "src": "assets/audio/cute-and-quirky-beats/04-information-threat.mp3"
+          "title": "Hasbara",
+          "src": "assets/audio/the-twelve/04-hasbara.mp3"
         },
         {
-          "title": "Meditation on Violence",
-          "src": "assets/audio/cute-and-quirky-beats/05-meditation-on-violence.mp3"
+          "title": "God and the First Man",
+          "src": "assets/audio/the-twelve/05-god-and-the-first-man.mp3"
         },
         {
-          "title": "Cops have kids and those kids have schools",
-          "src": "assets/audio/cute-and-quirky-beats/06-cops-have-kids-and-those-kids-have-schools.mp3"
+          "title": "The Multitude",
+          "src": "assets/audio/the-twelve/06-the-multitude.mp3"
         },
         {
-          "title": "Jokerfied Part II The Cumbening",
-          "src": "assets/audio/cute-and-quirky-beats/07-jokerfied-part-ii-the-cumbening.mp3"
+          "title": "Paradise",
+          "src": "assets/audio/the-twelve/07-paradise.mp3"
         },
         {
-          "title": "If I was on that plane things woulda gone REAL different",
-          "src": "assets/audio/cute-and-quirky-beats/08-if-i-was-on-that-plane-things-woulda-gone-real-different.mp3"
+          "title": "Hew the Tree, Burn the Rot",
+          "src": "assets/audio/the-twelve/09-hew-the-tree-burn-the-rot.mp3"
         },
         {
-          "title": "We all go there someday",
-          "src": "assets/audio/cute-and-quirky-beats/09-we-all-go-there-someday.mp3"
+          "title": "Stranger in a Foreign Land",
+          "src": "assets/audio/the-twelve/10-stranger-in-a-foreign-land.mp3"
         },
         {
-          "title": "Autodehumanization",
-          "src": "assets/audio/cute-and-quirky-beats/10-autodehumanization.mp3"
+          "title": "Man of the River",
+          "src": "assets/audio/the-twelve/11-man-of-the-river.mp3"
         },
         {
-          "title": "Methamphetamine is literally legal lmao",
-          "src": "assets/audio/cute-and-quirky-beats/11-methamphetamine-is-literally-legal-lmao.mp3"
-        },
-        {
-          "title": "This future sucks",
-          "src": "assets/audio/cute-and-quirky-beats/12-this-future-sucks.mp3"
-        },
-        {
-          "title": "Wait, are you okay",
-          "src": "assets/audio/cute-and-quirky-beats/13-wait-are-you-okay.mp3"
-        }
-      ]
-    },
-    {
-      "id": "dichotomy-ep",
-      "title": "DICHO//TOMY EP",
-      "tracks": [
-        {
-          "title": "FAATKAAT",
-          "src": "assets/audio/dichotomy-ep/01-faatkaat.mp3"
-        },
-        {
-          "title": "Is/Ought",
-          "src": "assets/audio/dichotomy-ep/02-is-ought.mp3"
-        },
-        {
-          "title": "Overdetermination",
-          "src": "assets/audio/dichotomy-ep/03-overdetermination.mp3"
-        },
-        {
-          "title": "Boudicca",
-          "src": "assets/audio/dichotomy-ep/04-boudicca.mp3"
+          "title": "Sutra",
+          "src": "assets/audio/the-twelve/12-sutra.mp3"
         }
       ]
     },
@@ -105,44 +75,24 @@ window.MUSIC_LIBRARY = {
       ]
     },
     {
-      "id": "ipseity-disturbance",
-      "title": "Ipseity Disturbance",
+      "id": "dichotomy-ep",
+      "title": "DICHO//TOMY EP",
       "tracks": [
         {
-          "title": "Founding Myth of a False God",
-          "src": "assets/audio/ipseity-disturbance/01-founding-myth-of-a-false-god.mp3"
+          "title": "FAATKAAT",
+          "src": "assets/audio/dichotomy-ep/01-faatkaat.mp3"
         },
         {
-          "title": "The Sensation of Energy Fully Vacating Every Synapse",
-          "src": "assets/audio/ipseity-disturbance/02-the-sensation-of-energy-fully-vacating-every-synapse.mp3"
+          "title": "Is/Ought",
+          "src": "assets/audio/dichotomy-ep/02-is-ought.mp3"
         },
         {
-          "title": "My Reflection Winked at Me",
-          "src": "assets/audio/ipseity-disturbance/03-my-reflection-winked-at-me.mp3"
+          "title": "Overdetermination",
+          "src": "assets/audio/dichotomy-ep/03-overdetermination.mp3"
         },
         {
-          "title": "Superacidic Radioisotope B",
-          "src": "assets/audio/ipseity-disturbance/04-superacidic-radioisotope-b.mp3"
-        },
-        {
-          "title": "Visions of Divinity in Southampton County",
-          "src": "assets/audio/ipseity-disturbance/05-visions-of-divinity-in-southampton-county.mp3"
-        },
-        {
-          "title": "Accession Number MG772933.1",
-          "src": "assets/audio/ipseity-disturbance/06-accession-number-mg772933-1.mp3"
-        },
-        {
-          "title": "Ipseity Disturbance",
-          "src": "assets/audio/ipseity-disturbance/07-ipseity-disturbance.mp3"
-        },
-        {
-          "title": "Weaponize Yourself",
-          "src": "assets/audio/ipseity-disturbance/08-weaponize-yourself.mp3"
-        },
-        {
-          "title": "The Enclosure of the Commons",
-          "src": "assets/audio/ipseity-disturbance/09-the-enclosure-of-the-commons.mp3"
+          "title": "Boudicca",
+          "src": "assets/audio/dichotomy-ep/04-boudicca.mp3"
         }
       ]
     },
@@ -239,52 +189,102 @@ window.MUSIC_LIBRARY = {
       ]
     },
     {
-      "id": "the-twelve",
-      "title": "The Twelve",
+      "id": "ipseity-disturbance",
+      "title": "Ipseity Disturbance",
       "tracks": [
         {
-          "title": "The Bounty",
-          "src": "assets/audio/the-twelve/01-the-bounty.mp3"
+          "title": "Founding Myth of a False God",
+          "src": "assets/audio/ipseity-disturbance/01-founding-myth-of-a-false-god.mp3"
         },
         {
-          "title": "Interrogative Logic",
-          "src": "assets/audio/the-twelve/02-interrogative-logic.mp3"
+          "title": "The Sensation of Energy Fully Vacating Every Synapse",
+          "src": "assets/audio/ipseity-disturbance/02-the-sensation-of-energy-fully-vacating-every-synapse.mp3"
         },
         {
-          "title": "Simon Magus",
-          "src": "assets/audio/the-twelve/03-simon-magus.mp3"
+          "title": "My Reflection Winked at Me",
+          "src": "assets/audio/ipseity-disturbance/03-my-reflection-winked-at-me.mp3"
         },
         {
-          "title": "Hasbara",
-          "src": "assets/audio/the-twelve/04-hasbara.mp3"
+          "title": "Superacidic Radioisotope B",
+          "src": "assets/audio/ipseity-disturbance/04-superacidic-radioisotope-b.mp3"
         },
         {
-          "title": "God and the First Man",
-          "src": "assets/audio/the-twelve/05-god-and-the-first-man.mp3"
+          "title": "Visions of Divinity in Southampton County",
+          "src": "assets/audio/ipseity-disturbance/05-visions-of-divinity-in-southampton-county.mp3"
         },
         {
-          "title": "The Multitude",
-          "src": "assets/audio/the-twelve/06-the-multitude.mp3"
+          "title": "Accession Number MG772933.1",
+          "src": "assets/audio/ipseity-disturbance/06-accession-number-mg772933-1.mp3"
         },
         {
-          "title": "Paradise",
-          "src": "assets/audio/the-twelve/07-paradise.mp3"
+          "title": "Ipseity Disturbance",
+          "src": "assets/audio/ipseity-disturbance/07-ipseity-disturbance.mp3"
         },
         {
-          "title": "Hew the Tree, Burn the Rot",
-          "src": "assets/audio/the-twelve/09-hew-the-tree-burn-the-rot.mp3"
+          "title": "Weaponize Yourself",
+          "src": "assets/audio/ipseity-disturbance/08-weaponize-yourself.mp3"
         },
         {
-          "title": "Stranger in a Foreign Land",
-          "src": "assets/audio/the-twelve/10-stranger-in-a-foreign-land.mp3"
+          "title": "The Enclosure of the Commons",
+          "src": "assets/audio/ipseity-disturbance/09-the-enclosure-of-the-commons.mp3"
+        }
+      ]
+    },
+    {
+      "id": "cute-and-quirky-beats",
+      "title": "Cute and Quirky Beats for Inspiring Political Violence",
+      "tracks": [
+        {
+          "title": "Anyone can shoot at cops, it's legal",
+          "src": "assets/audio/cute-and-quirky-beats/01-anyone-can-shoot-at-cops-its-legal.mp3"
         },
         {
-          "title": "Man of the River",
-          "src": "assets/audio/the-twelve/11-man-of-the-river.mp3"
+          "title": "Jokerfied and Breedable",
+          "src": "assets/audio/cute-and-quirky-beats/02-jokerfied-and-breedable.mp3"
         },
         {
-          "title": "Sutra",
-          "src": "assets/audio/the-twelve/12-sutra.mp3"
+          "title": "WOW THIS HURTS",
+          "src": "assets/audio/cute-and-quirky-beats/03-wow-this-hurts.mp3"
+        },
+        {
+          "title": "Information Threat",
+          "src": "assets/audio/cute-and-quirky-beats/04-information-threat.mp3"
+        },
+        {
+          "title": "Meditation on Violence",
+          "src": "assets/audio/cute-and-quirky-beats/05-meditation-on-violence.mp3"
+        },
+        {
+          "title": "Cops have kids and those kids have schools",
+          "src": "assets/audio/cute-and-quirky-beats/06-cops-have-kids-and-those-kids-have-schools.mp3"
+        },
+        {
+          "title": "Jokerfied Part II The Cumbening",
+          "src": "assets/audio/cute-and-quirky-beats/07-jokerfied-part-ii-the-cumbening.mp3"
+        },
+        {
+          "title": "If I was on that plane things woulda gone REAL different",
+          "src": "assets/audio/cute-and-quirky-beats/08-if-i-was-on-that-plane-things-woulda-gone-real-different.mp3"
+        },
+        {
+          "title": "We all go there someday",
+          "src": "assets/audio/cute-and-quirky-beats/09-we-all-go-there-someday.mp3"
+        },
+        {
+          "title": "Autodehumanization",
+          "src": "assets/audio/cute-and-quirky-beats/10-autodehumanization.mp3"
+        },
+        {
+          "title": "Methamphetamine is literally legal lmao",
+          "src": "assets/audio/cute-and-quirky-beats/11-methamphetamine-is-literally-legal-lmao.mp3"
+        },
+        {
+          "title": "This future sucks",
+          "src": "assets/audio/cute-and-quirky-beats/12-this-future-sucks.mp3"
+        },
+        {
+          "title": "Wait, are you okay",
+          "src": "assets/audio/cute-and-quirky-beats/13-wait-are-you-okay.mp3"
         }
       ]
     }
