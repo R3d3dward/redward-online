@@ -518,7 +518,7 @@
       sourceNode = audioContext.createMediaElementSource(audio);
       analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.8;
+      analyser.smoothingTimeConstant = 0.62;
       analyser.minDecibels = -88;
       analyser.maxDecibels = -18;
       sourceNode.connect(analyser);
@@ -538,8 +538,9 @@
   // Tuning knobs: TOTAL_PARTICLES caps the particle pool (bar density) and
   // PARTICLE_LIFETIME is how long each particle takes to rise and fade out.
   const TOTAL_PARTICLES = 2400;
-  const PARTICLE_LIFETIME = 4.2; // seconds, spawn to disappearance
-  const ESCAPE_RATIO = 0.22; // share of particles that drift above the panel before fading
+  const PARTICLE_LIFETIME = 2.8; // seconds, spawn to disappearance
+  const RISE_SPEED = 0.85; // pixels per 60fps frame
+  const ESCAPE_RATIO = 0.2; // share of particles that drift above the panel before fading
   const COLUMN_COUNT = 64;
   const BAR_MAX_HEIGHT = 56;
   const DOT_SIZE = 2;
@@ -613,26 +614,25 @@
     const cell = Math.floor(Math.random() * cells);
     const baseX =
       column * columnWidth + (columnWidth - cells * DOT_PITCH_X) / 2 + cell * DOT_PITCH_X;
-    const barHeight = Math.max(0, level * BAR_MAX_HEIGHT);
     const escaping = Math.random() < ESCAPE_RATIO;
     const fadeDistance = escaping
       ? 70 + Math.random() * 110 + level * 50
-      : 4 + Math.random() * 14;
-    const lifetimeFrames = PARTICLE_LIFETIME * 60 * (0.72 + Math.random() * 0.56);
+      : 4 + Math.random() * 10;
+    const lifetimeFrames = PARTICLE_LIFETIME * 60 * (0.78 + Math.random() * 0.44);
     const startY = visualizerHeight - DOT_SIZE - 2;
     particles.push({
+      column,
       x: baseX,
       y: startY,
       startY,
-      speed: (barHeight + fadeDistance) / lifetimeFrames,
+      speed: RISE_SPEED * (0.8 + Math.random() * 0.4),
       life: 0,
       lifetimeFrames,
-      barHeight,
       fadeDistance,
-      fadeIn: 4 + Math.random() * 4,
+      fadeIn: 3 + Math.random() * 3,
       wobble: Math.random() * Math.PI * 2,
       wobbleSpeed: 0.008 + Math.random() * 0.022,
-      wobbleAmp: 0.15 + Math.random() * 0.35,
+      wobbleAmp: 0.12 + Math.random() * 0.3,
       seed: Math.random() * Math.PI * 2,
     });
   };
@@ -694,8 +694,8 @@
 
     for (let column = 0; column < COLUMN_COUNT; column++) {
       const target = targets[column];
-      const rate = target > levels[column] ? 0.55 : 0.11;
-      levels[column] += (target - levels[column]) * Math.min(1, rate * dtScale * 1.5);
+      const rate = target > levels[column] ? 0.9 : 0.24;
+      levels[column] += (target - levels[column]) * Math.min(1, rate * dtScale * 1.6);
     }
 
     ctx.setTransform(visualizerDpr, 0, 0, visualizerDpr, 0, 0);
@@ -726,7 +726,7 @@
         // Steady-state rate matches the particle lifetime; the deficit term
         // refills the pool quickly when playback starts or the pool is drained.
         const deficit = Math.max(0, TOTAL_PARTICLES - particles.length);
-        spawnRate = TOTAL_PARTICLES / PARTICLE_LIFETIME + deficit / 0.9;
+        spawnRate = TOTAL_PARTICLES / PARTICLE_LIFETIME + deficit / 0.5;
       }
       particleBudget = Math.min(32, particleBudget + (dt / 1000) * spawnRate);
 
@@ -762,10 +762,11 @@
         particle.y -= particle.speed * dtScale;
         particle.wobble += particle.wobbleSpeed * dtScale;
         const distance = particle.startY - particle.y;
+        const barHeight = levels[particle.column] * BAR_MAX_HEIGHT;
 
         let alpha = 1;
-        if (distance > particle.barHeight) {
-          alpha = 1 - (distance - particle.barHeight) / particle.fadeDistance;
+        if (distance > barHeight) {
+          alpha = 1 - (distance - barHeight) / particle.fadeDistance;
           if (alpha <= 0) {
             particles[i] = particles[particles.length - 1];
             particles.pop();
@@ -773,17 +774,16 @@
           }
         }
         alpha *= Math.min(1, particle.life / particle.fadeIn);
-        alpha *= 0.84 + 0.16 * Math.sin(animationTime * 0.006 + particle.seed);
+        alpha *= 0.86 + 0.14 * Math.sin(animationTime * 0.012 + particle.seed);
         alpha = Math.max(0, Math.min(1, alpha));
 
         const x = Math.round(particle.x + Math.sin(particle.wobble) * particle.wobbleAmp);
         const y = Math.round(particle.y);
-        const heightRatio =
-          particle.barHeight > 0 ? Math.min(1, distance / particle.barHeight) : 1;
-        const aboveBar = distance >= particle.barHeight;
-        const green = aboveBar ? 158 : Math.round(104 + heightRatio * 22);
-        const blue = aboveBar ? 126 : Math.round(98 + heightRatio * 14);
-        ctx.fillStyle = "rgba(250, " + green + ", " + blue + ", " + alpha + ")";
+        const aboveBar = distance > barHeight;
+        const heightRatio = barHeight > 0 ? Math.min(1, distance / barHeight) : 1;
+        const green = aboveBar ? 160 : Math.round(108 + heightRatio * 30);
+        const blue = aboveBar ? 128 : Math.round(100 + heightRatio * 18);
+        ctx.fillStyle = "rgba(252, " + green + ", " + blue + ", " + alpha + ")";
         ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
       }
     }
