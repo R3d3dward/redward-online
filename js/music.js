@@ -535,15 +535,15 @@
 
   /* ---------- Particle EQ visualizer ---------- */
 
-  // Tuning knobs: TOTAL_PARTICLES caps the particle pool (bar density),
-  // PARTICLE_LIFETIME is the maximum particle age, RISE_SPEED is how fast
-  // particles climb (px per 60fps frame), and FADE_TAIL is how far above the
-  // live bar height a particle drifts while fading out.
+  // Tuning knobs: TOTAL_PARTICLES caps the particle pool (band density),
+  // PARTICLE_LIFETIME is the maximum particle age, RISE_SPEED is the constant
+  // climb speed (px per 60fps frame), BAND_FLOOR keeps the band continuous,
+  // and PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
   const TOTAL_PARTICLES = 6000;
-  const PARTICLE_LIFETIME = 3.8; // seconds, maximum particle age
-  const RISE_SPEED = 0.42; // pixels per 60fps frame inside the band
-  const FADE_TAIL = 55; // pixels above the band where particles fade and accelerate
-  const BAND_FLOOR = 8; // minimum continuous band height (px) while playing
+  const PARTICLE_LIFETIME = 5.2; // seconds, maximum particle age
+  const RISE_SPEED = 0.42; // pixels per 60fps frame, constant (no ramp)
+  const BAND_FLOOR = 10; // minimum continuous band height (px) while playing
+  const PARTICLE_BRIGHTNESS = 0.8; // global alpha multiplier
   const COLUMN_COUNT = 64;
   const BAR_MAX_HEIGHT = 62;
   const DOT_SIZE = 2;
@@ -596,6 +596,7 @@
   let animationTime = 0;
   let baselineGradient = null;
   let baselineGradientWidth = 0;
+  let baselineGradientDark = null;
 
   const rebuildBandCells = () => {
     const count = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
@@ -639,7 +640,7 @@
       startY,
       speed: RISE_SPEED * (0.85 + Math.random() * 0.3),
       life: 0,
-      lifetimeFrames: PARTICLE_LIFETIME * 60 * (0.85 + Math.random() * 0.3),
+      lifetimeFrames: PARTICLE_LIFETIME * 60 * (0.9 + Math.random() * 0.2),
       fadeIn: 3 + Math.random() * 2,
       wobble: Math.random() * Math.PI * 2,
       wobbleSpeed: 0.006 + Math.random() * 0.014,
@@ -725,10 +726,14 @@
       );
     }
 
+    const darkTheme = document.documentElement.getAttribute("data-theme") === "dark";
+    const dotRgb = darkTheme ? "255, 132, 114" : "10, 14, 20";
+    const alphaScale = PARTICLE_BRIGHTNESS * (darkTheme ? 1 : 0.9);
+
     ctx.setTransform(visualizerDpr, 0, 0, visualizerDpr, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, width, height);
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = darkTheme ? "lighter" : "source-over";
 
     if (reducedMotion) {
       // Static dot-band fallback for reduced-motion users; only while audio plays.
@@ -736,8 +741,8 @@
         for (let cell = 0; cell < bandCells.length; cell++) {
           const rows = Math.floor(cellHeights[cell] / 5);
           for (let row = 0; row < rows; row++) {
-            const alpha = Math.max(0.18, 0.78 - row * 0.03);
-            ctx.fillStyle = "rgba(255, 132, 114, " + alpha + ")";
+            const alpha = Math.max(0.16, 0.78 - row * 0.03) * alphaScale;
+            ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
             ctx.fillRect(bandCells[cell].x, height - 2 - DOT_SIZE - row * 5, DOT_SIZE, DOT_SIZE);
           }
         }
@@ -749,9 +754,9 @@
         // Steady-state rate matches the particle lifetime; the deficit term
         // refills the pool quickly when playback starts or the pool is drained.
         const deficit = Math.max(0, TOTAL_PARTICLES - particles.length);
-        const expectedLife = Math.max(0.9, Math.min(PARTICLE_LIFETIME, 2.2));
-        const spawnRate = TOTAL_PARTICLES / expectedLife + deficit / 0.35;
-        particleBudget = Math.min(110, particleBudget + (dt / 1000) * spawnRate);
+        const expectedLife = Math.max(0.7, Math.min(PARTICLE_LIFETIME, 1.2));
+        const spawnRate = TOTAL_PARTICLES / expectedLife + deficit / 0.25;
+        particleBudget = Math.min(140, particleBudget + (dt / 1000) * spawnRate);
         while (particleBudget >= 1 && particles.length < TOTAL_PARTICLES) {
           particleBudget -= 1;
           spawnParticle(Math.floor(Math.random() * bandCells.length));
@@ -768,16 +773,16 @@
           continue;
         }
         particle.wobble += particle.wobbleSpeed * dtScale;
+        particle.y -= particle.speed * dtScale;
         const barHeight = cellHeights[particle.cell];
-        const distanceBefore = particle.startY - particle.y;
-        const overBefore = Math.max(0, distanceBefore - barHeight);
-        const speedFactor = 1 + Math.min(1, overBefore / FADE_TAIL) * 3.2;
-        particle.y -= particle.speed * speedFactor * dtScale;
         const distance = particle.startY - particle.y;
 
         let alpha = 1;
         if (distance > barHeight) {
-          alpha = 1 - (distance - barHeight) / FADE_TAIL;
+          // Fade over a tail equal to the live band height: keeps the band
+          // dense, lets tall bands shed dots above the panel, and never ramps.
+          const tail = Math.max(12, barHeight);
+          alpha = 1 - (distance - barHeight) / tail;
           if (alpha <= 0) {
             particles[i] = particles[particles.length - 1];
             particles.pop();
@@ -786,21 +791,28 @@
         }
         alpha *= Math.min(1, particle.life / particle.fadeIn);
         alpha *= 0.88 + 0.12 * Math.sin(animationTime * 0.01 + particle.seed);
-        alpha = Math.max(0, Math.min(1, alpha));
+        alpha = Math.max(0, Math.min(1, alpha)) * alphaScale;
 
         const x = Math.round(particle.x + Math.sin(particle.wobble) * particle.wobbleAmp);
         const y = Math.round(particle.y);
-        ctx.fillStyle = "rgba(255, 132, 114, " + alpha + ")";
+        ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
         ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
       }
     }
 
-    if (!baselineGradient || baselineGradientWidth !== width) {
+    if (!baselineGradient || baselineGradientWidth !== width || baselineGradientDark !== darkTheme) {
       baselineGradient = ctx.createLinearGradient(0, 0, width, 0);
-      baselineGradient.addColorStop(0, "rgba(250, 104, 98, 0)");
-      baselineGradient.addColorStop(0.5, "rgba(255, 158, 132, 0.32)");
-      baselineGradient.addColorStop(1, "rgba(250, 104, 98, 0)");
+      if (darkTheme) {
+        baselineGradient.addColorStop(0, "rgba(250, 104, 98, 0)");
+        baselineGradient.addColorStop(0.5, "rgba(255, 158, 132, 0.28)");
+        baselineGradient.addColorStop(1, "rgba(250, 104, 98, 0)");
+      } else {
+        baselineGradient.addColorStop(0, "rgba(10, 14, 20, 0)");
+        baselineGradient.addColorStop(0.5, "rgba(10, 14, 20, 0.16)");
+        baselineGradient.addColorStop(1, "rgba(10, 14, 20, 0)");
+      }
       baselineGradientWidth = width;
+      baselineGradientDark = darkTheme;
     }
     ctx.fillStyle = baselineGradient;
     ctx.fillRect(0, height - 2, width, 2);
