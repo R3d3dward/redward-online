@@ -16,7 +16,7 @@ redward-online/
 ├── thanks.html, 404.html     Utility pages
 ├── css/styles.css            All styles (no Bootstrap/Sass build)
 ├── js/
-│   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonials column
+│   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonial carousel
 │   ├── music-data.js         Generated playlist metadata from MP3 ID3 tags
 │   └── music.js              Persistent bottom audio player + works album/track controller
 ├── assets/
@@ -139,7 +139,7 @@ PDFs under 25 MiB can live directly in the Pages deployment; larger files can go
 
 ## Testimonials
 
-`testimonials.html` lists all testimonials in a single vertical column of cards so the full sequence reads top to bottom.
+`testimonials.html` is a horizontal swipe/drag carousel showing one testimonial at a time. Use the arrow buttons, keyboard Left/Right/Home/End, or swipe/drag the card; prev/next stop at the first and last entries so the sequence stays intact. The logic lives in `initTestimonialCarousel` in `js/main.js`.
 
 ## Updating content
 

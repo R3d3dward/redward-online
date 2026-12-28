@@ -2148,25 +2148,136 @@ body.has-player {
   margin-top: 0;
 }
 
-/* ---------- Testimonials column ---------- */
+/* ---------- Testimonials carousel ---------- */
 
-.testimonial-column {
-  display: grid;
-  gap: 22px;
+.testimonial-carousel {
   max-width: 820px;
   margin-inline: auto;
 }
 
-.testimonial-column .testimonial-card {
-  display: flex;
-  flex-direction: column;
-  padding: clamp(24px, 3.5vw, 34px);
+.testimonial-viewport {
+  overflow: hidden;
+  border-radius: var(--radius);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
 }
 
-.testimonial-column .testimonial-card blockquote p {
+.testimonial-viewport.is-dragging {
+  cursor: grabbing;
+}
+
+.testimonial-viewport img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+.testimonial-track {
+  display: flex;
+  align-items: stretch;
+  transition: transform 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+
+.testimonial-track.is-dragging {
+  transition: none;
+}
+
+.testimonial-slide {
+  display: flex;
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.testimonial-slide .testimonial-card {
+  width: 100%;
+  justify-content: center;
+  min-height: 300px;
+  padding: clamp(26px, 4vw, 42px);
+}
+
+.testimonial-slide .testimonial-head {
+  margin-bottom: 20px;
+}
+
+.testimonial-slide .testimonial-avatar {
+  width: 62px;
+  height: 72px;
+}
+
+.testimonial-slide .testimonial-head h2 {
+  font-size: 1.04rem;
+}
+
+.testimonial-slide .testimonial-card blockquote p {
+  color: var(--ink-soft);
+  font-size: clamp(1.02rem, 1.55vw, 1.16rem);
+  line-height: 1.8;
+}
+
+.testimonial-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 22px;
+}
+
+.carousel-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.carousel-arrow:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+
+.carousel-arrow:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.carousel-arrow svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.carousel-count {
+  min-width: 64px;
   color: var(--muted);
-  font-size: 1rem;
-  line-height: 1.75;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
+.carousel-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
 }
 
 /* ---------- Persistent player on home ---------- */
