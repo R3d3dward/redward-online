@@ -8,8 +8,8 @@
 /assets/*
   Cache-Control: public, max-age=3600
 
-/css/styles.css
-  Cache-Control: public, max-age=3600
+/css/*
+  Cache-Control: public, max-age=0, must-revalidate
 
-/js/main.js
-  Cache-Control: public, max-age=3600
+/js/*
+  Cache-Control: public, max-age=0, must-revalidate
