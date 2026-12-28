@@ -1929,9 +1929,8 @@ body.has-player {
   left: 0;
   z-index: 80;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background:
-    radial-gradient(120% 150% at 50% 100%, rgba(250, 104, 98, 0.15), transparent 58%),
-    linear-gradient(180deg, rgba(18, 23, 33, 0.86), rgba(9, 12, 18, 0.98));
+  background-color: rgba(11, 15, 22, 0.93);
+  background-image: radial-gradient(760px 170px at 50% 100%, rgba(250, 104, 98, 0.16), transparent 72%);
   color: #fff;
   box-shadow:
     0 -1px 0 rgba(255, 255, 255, 0.05),
@@ -2014,7 +2013,7 @@ body.has-player {
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 5;
+  z-index: 0;
   height: 260px;
   overflow: hidden;
   pointer-events: none;
@@ -2051,7 +2050,7 @@ body.has-player {
   overflow-y: auto;
   padding: 22px clamp(18px, 4vw, 36px) 16px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, rgba(12, 16, 24, 0.55), rgba(12, 16, 24, 0.88));
+  background: transparent;
   scrollbar-color: rgba(250, 104, 98, 0.5) transparent;
   scrollbar-width: thin;
 }
