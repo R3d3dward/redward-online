@@ -2012,10 +2012,10 @@ body.has-player {
 .player-visualizer {
   position: absolute;
   right: 0;
-  bottom: 0;
+  bottom: 100%;
   left: 0;
   z-index: 0;
-  height: 260px;
+  height: 180px;
   overflow: hidden;
   pointer-events: none;
   -webkit-mask-image: linear-gradient(to top, #000 0%, #000 58%, rgba(0, 0, 0, 0.45) 80%, transparent 100%);
@@ -2571,7 +2571,7 @@ body.has-player {
   }
 
   .player-visualizer {
-    height: 230px;
+    height: 180px;
   }
 
   .player-inner {
@@ -3156,16 +3156,6 @@ html[data-theme="dark"] .track-item + .track-item {
   letter-spacing: 0.03em;
 }
 
-/* Keep controls legible while dots stream behind them. */
-.player-bar .player-timeline {
-  text-shadow: 0 0 6px rgba(9, 12, 18, 0.85);
-}
-
-.player-bar .player-btn svg,
-.player-bar .player-expand svg {
-  filter: drop-shadow(0 0 3px rgba(9, 12, 18, 0.85));
-}
-
 /* ---------- Light (white) music player ---------- */
 
 html:not([data-theme="dark"]) .player-bar {
@@ -3198,17 +3188,6 @@ html:not([data-theme="dark"]) .player-bar::after {
     transparent
   );
   box-shadow: 0 0 16px 1px rgba(250, 104, 98, 0.25);
-}
-
-html:not([data-theme="dark"]) .player-track,
-html:not([data-theme="dark"]) .player-album,
-html:not([data-theme="dark"]) .player-timeline {
-  text-shadow: 0 0 6px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.95);
-}
-
-html:not([data-theme="dark"]) .player-btn svg,
-html:not([data-theme="dark"]) .player-expand svg {
-  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95));
 }
 
 html:not([data-theme="dark"]) .player-now:hover {
