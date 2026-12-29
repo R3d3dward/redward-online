@@ -653,19 +653,34 @@
   let baselineGradientDark = null;
 
   const rebuildCells = () => {
-    const cellCount = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
-    const offset = (visualizerWidth - cellCount * DOT_PITCH_X) / 2;
+    // Even cell count keeps the lattice symmetric around the center with an
+    // equal number of left/right columns. Columns are numbered outward from
+    // the center so emission state survives edge cells appearing/disappearing.
+    const maxCells = Math.floor((visualizerWidth - DOT_SIZE) / DOT_PITCH_X) + 1;
+    const cellCount = Math.max(2, maxCells - (maxCells % 2));
+    const half = cellCount / 2;
+    const totalWidth = (cellCount - 1) * DOT_PITCH_X + DOT_SIZE;
+    const left = (visualizerWidth - totalWidth) / 2;
+    const spread = Math.max(1, half - 1);
+    const previousAccum = [[], []];
+    for (const cell of cells) previousAccum[cell.side][cell.column] = cell.accum;
     cells = new Array(cellCount);
     for (let i = 0; i < cellCount; i++) {
-      const x = offset + i * DOT_PITCH_X;
-      const normalized = (x + DOT_SIZE / 2) / visualizerWidth;
-      const distance = Math.min(1, Math.abs(normalized - 0.5) * 2);
+      const x = left + i * DOT_PITCH_X;
+      const side = i < half ? 0 : 1;
+      const column = side === 0 ? half - 1 - i : i - half;
+      const distance = column / spread;
       const band = Math.max(
         0,
         Math.min(BAND_COUNT - 1, Math.round(distance * (BAND_COUNT - 1)))
       );
-      const side = normalized < 0.5 ? 0 : 1;
-      cells[i] = { x, band, side, accum: 0 };
+      cells[i] = {
+        x,
+        band,
+        side,
+        column,
+        accum: previousAccum[side][column] || 0,
+      };
     }
   };
 
@@ -676,6 +691,8 @@
     const height = Math.max(1, Math.round(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (width === visualizerWidth && height === visualizerHeight && dpr === visualizerDpr) return;
+    const previousWidth = visualizerWidth;
+    const previousHeight = visualizerHeight;
     visualizerWidth = width;
     visualizerHeight = height;
     visualizerDpr = dpr;
@@ -683,7 +700,17 @@
     canvas.height = Math.round(height * dpr);
     baselineGradient = null;
     rebuildCells();
-    scheduleTick();
+    // The lattice keeps a fixed pitch and stays centered, so shifting live
+    // particles by half the width delta keeps every trail on its column.
+    if (previousWidth > 0 && previousHeight > 0) {
+      const shiftX = (width - previousWidth) / 2;
+      const shiftY = height - previousHeight;
+      for (const particle of particles) {
+        particle.x += shiftX;
+        particle.startY += shiftY;
+        particle.y += shiftY;
+      }
+    }
   };
 
   const spawnParticle = (x, energy, speed, lifetimeFrames, fadeIn) => {
