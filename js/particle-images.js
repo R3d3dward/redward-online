@@ -18,6 +18,8 @@
   // TARGET_COLUMNS sets how many dots span a large image's width.
   // MIN_PITCH / MAX_PITCH bound the dot spacing (CSS px); small portraits get
   // a denser lattice so faces stay recognizable.
+  // Canvases narrower than SMALL_PITCH_WIDTH (avatars) target
+  // SMALL_PITCH_COLUMNS dots across, bounded below by SMALL_MIN_PITCH.
   // DOT_MIN_RATIO / DOT_MAX_RATIO scale dot size relative to the pitch;
   // sizes are continuous (not rounded) to avoid posterization.
   // ALPHA_FLOOR / ALPHA_GAIN / ALPHA_CURVE shape dot opacity against tone.
@@ -36,9 +38,12 @@
   // brighter dots rise farther, like the audio visualizer.
   // DEPTH_* project a luminance depth map: each dot's target z slowly
   // oscillates +/- DEPTH_AMPLITUDE (10%) and drives parallax, size and glow.
-  const TARGET_COLUMNS = 112;
+  const TARGET_COLUMNS = 256;
   const MIN_PITCH = 1.75;
   const MAX_PITCH = 4.0;
+  const SMALL_PITCH_WIDTH = 193;
+  const SMALL_PITCH_COLUMNS = 110;
+  const SMALL_MIN_PITCH = 1.3;
   const DOT_MIN_RATIO = 0.16;
   const DOT_MAX_RATIO = 0.68;
   const MIN_DOT = 0.5;
@@ -61,10 +66,17 @@
   // lift; otherwise dark clothing barely emits any dots against the page.
   const CUTOUT_THRESHOLD = 0.15;
   const CUTOUT_SHADOW_FLOOR = 0.32;
+  // Cutouts whose opaque pixels run into the image border (a portrait cropped
+  // at the bottom or side) get a soft alpha feather along that border so the
+  // dot field dissolves instead of ending in a hard rectangular cut.
+  // BORDER_FEATHER is the band width as a fraction of the image dimension;
+  // BORDER_TOUCH_RATIO is the border coverage that counts as touching.
+  const BORDER_FEATHER = 0.085;
+  const BORDER_TOUCH_RATIO = 0.03;
 
   const BLOOM_SCALE = 0.25;
   const BLOOM_ALPHA = 0.42;
-  const SMALL_CANVAS_WIDTH = 140; // avatars use a tighter, subtler bloom
+  const SMALL_CANVAS_WIDTH = 200; // avatars use a tighter, subtler bloom
   const SMALL_BLOOM_SCALE = 0.5;
   const SMALL_BLOOM_ALPHA = 0.36;
 
@@ -105,7 +117,17 @@
     return x - Math.floor(x);
   };
 
-  const getPitch = (cssWidth) => clamp(cssWidth / TARGET_COLUMNS, MIN_PITCH, MAX_PITCH);
+  const smoothstep01 = (value) => {
+    const t = clamp(value, 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  const getPitch = (cssWidth) => {
+    if (cssWidth < SMALL_PITCH_WIDTH) {
+      return clamp(cssWidth / SMALL_PITCH_COLUMNS, SMALL_MIN_PITCH, MIN_PITCH);
+    }
+    return clamp(cssWidth / TARGET_COLUMNS, MIN_PITCH, MAX_PITCH);
+  };
   const getDpr = () => Math.min(window.devicePixelRatio || 1, 2);
 
   const reducedMotionQuery =
@@ -277,7 +299,48 @@
       }
     }
 
-    return { tone, alpha, preferInk, cutout };
+    // Feather cutout edges that touch the image border (e.g. a portrait
+    // cropped at the bottom/right) so the particle field dissolves instead of
+    // ending in a hard rectangle. Returned as a separate per-cell fade applied
+    // after the soft-alpha edge curve, so it reaches zero linearly at the
+    // border. Untouched sides keep their organic silhouette edge.
+    let edgeFade = null;
+    if (cutout) {
+      let topHits = 0;
+      let rightHits = 0;
+      let bottomHits = 0;
+      let leftHits = 0;
+      for (let col = 0; col < cols; col++) {
+        if (alpha[col] > 0.5) topHits += 1;
+        if (alpha[(rows - 1) * cols + col] > 0.5) bottomHits += 1;
+      }
+      for (let row = 0; row < rows; row++) {
+        if (alpha[row * cols] > 0.5) leftHits += 1;
+        if (alpha[row * cols + cols - 1] > 0.5) rightHits += 1;
+      }
+      const touchTop = topHits / cols > BORDER_TOUCH_RATIO;
+      const touchRight = rightHits / rows > BORDER_TOUCH_RATIO;
+      const touchBottom = bottomHits / cols > BORDER_TOUCH_RATIO;
+      const touchLeft = leftHits / rows > BORDER_TOUCH_RATIO;
+      if (touchTop || touchRight || touchBottom || touchLeft) {
+        edgeFade = new Float32Array(count);
+        for (let row = 0; row < rows; row++) {
+          const yRatio = (row + 0.5) / rows;
+          const fadeY =
+            (touchTop ? smoothstep01(yRatio / BORDER_FEATHER) : 1) *
+            (touchBottom ? smoothstep01((1 - yRatio) / BORDER_FEATHER) : 1);
+          for (let col = 0; col < cols; col++) {
+            const xRatio = (col + 0.5) / cols;
+            const fadeX =
+              (touchLeft ? smoothstep01(xRatio / BORDER_FEATHER) : 1) *
+              (touchRight ? smoothstep01((1 - xRatio) / BORDER_FEATHER) : 1);
+            edgeFade[row * cols + col] = fadeX * fadeY;
+          }
+        }
+      }
+    }
+
+    return { tone, alpha, preferInk, cutout, edgeFade };
   };
 
   // Build all per-dot arrays for the current theme and canvas size.
@@ -319,7 +382,7 @@
     const wobbleSin = new Float32Array(count);
     const wobbleCos = new Float32Array(count);
 
-    const { tone, alpha } = sample;
+    const { tone, alpha, edgeFade } = sample;
     const liftCutout = dark && sample.cutout;
 
     for (let row = 0; row < rows; row++) {
@@ -339,7 +402,8 @@
         const intensity = Math.pow(mapped, gamma);
         if (intensity < 0.012) continue;
 
-        const edge = Math.pow(cellAlpha, EDGE_ALPHA_POWER);
+        const edge = Math.pow(cellAlpha, EDGE_ALPHA_POWER) * (edgeFade ? edgeFade[index] : 1);
+        if (edge <= 0.012) continue;
         const sizeFactor = Math.pow(intensity, DOT_SIZE_CURVE);
         const dot = clamp(
           minDot + (maxDot - minDot) * sizeFactor,
