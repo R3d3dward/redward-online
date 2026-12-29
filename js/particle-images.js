@@ -74,7 +74,13 @@
   // it within BORDER_TOUCH_BAND sampled cells of the edge (cells above
   // BORDER_TOUCH_ALPHA). The band catches crops whose content sits a pixel or
   // two inside the border, where a single border row would read as empty.
+  // BORDER_INSET is a dead zone at the edge before the fade begins: the depth
+  // parallax and rise motion push dots outward by up to ~4% of a side, so
+  // without it those dots would land past the canvas boundary and hard-clip
+  // there (and bloom would smear glow to the edge), leaving a faint straight
+  // line under the feather.
   const BORDER_FEATHER = 0.11;
+  const BORDER_INSET = 0.045;
   const BORDER_TOUCH_RATIO = 0.03;
   const BORDER_TOUCH_BAND = 3;
   const BORDER_TOUCH_ALPHA = 0.12;
@@ -378,13 +384,13 @@
       for (let row = innerTop; row < innerBottom; row++) {
         const yRatio = (row - innerTop + 0.5) / innerHeight;
         const fadeY =
-          (touchTop ? smoothstep01(yRatio / BORDER_FEATHER) : 1) *
-          (touchBottom ? smoothstep01((1 - yRatio) / BORDER_FEATHER) : 1);
+          (touchTop ? smoothstep01((yRatio - BORDER_INSET) / BORDER_FEATHER) : 1) *
+          (touchBottom ? smoothstep01((1 - yRatio - BORDER_INSET) / BORDER_FEATHER) : 1);
         for (let col = innerLeft; col < innerRight; col++) {
           const xRatio = (col - innerLeft + 0.5) / innerWidth;
           const fadeX =
-            (touchLeft ? smoothstep01(xRatio / BORDER_FEATHER) : 1) *
-            (touchRight ? smoothstep01((1 - xRatio) / BORDER_FEATHER) : 1);
+            (touchLeft ? smoothstep01((xRatio - BORDER_INSET) / BORDER_FEATHER) : 1) *
+            (touchRight ? smoothstep01((1 - xRatio - BORDER_INSET) / BORDER_FEATHER) : 1);
           edgeFade[row * cols + col] = fadeX * fadeY;
         }
       }
@@ -670,8 +676,15 @@
 
       const alpha = alphaBase[i] * lifeAlpha * depthFade;
       if (alpha <= 0.005) continue;
+      // Skip dots that would be sliced by the canvas boundary: outward
+      // parallax and rise can push edge dots past the frame, where a clipped
+      // square would read as a hard straight line under the feather.
+      const half = sizeDev / 2;
+      if (xDev - half < 0 || yDev - half < 0 || xDev + half > width || yDev + half > height) {
+        continue;
+      }
       target.globalAlpha = alpha > 1 ? 1 : alpha;
-      target.fillRect(xDev - sizeDev / 2, yDev - sizeDev / 2, sizeDev, sizeDev);
+      target.fillRect(xDev - half, yDev - half, sizeDev, sizeDev);
     }
 
     target.globalAlpha = 1;
