@@ -661,7 +661,7 @@ strong {
   height: auto;
   aspect-ratio: 3 / 4;
   object-fit: contain;
-  object-position: 50% 0%;
+  object-position: 50% 50%;
   border: 0;
   border-radius: 0;
   background: transparent;

@@ -66,13 +66,18 @@
   // lift; otherwise dark clothing barely emits any dots against the page.
   const CUTOUT_THRESHOLD = 0.15;
   const CUTOUT_SHADOW_FLOOR = 0.32;
-  // Cutouts whose opaque pixels run into the image border (a portrait cropped
-  // at the bottom or side) get a soft alpha feather along that border so the
-  // dot field dissolves instead of ending in a hard rectangular cut.
-  // BORDER_FEATHER is the band width as a fraction of the image dimension;
-  // BORDER_TOUCH_RATIO is the border coverage that counts as touching.
+  // Cutouts whose opaque pixels run into the source border (a portrait
+  // cropped at the bottom/right) get a soft alpha feather along that border so
+  // the dot field dissolves instead of ending in a hard rectangular cut.
+  // BORDER_FEATHER is the band width as a fraction of the image dimension; a
+  // side counts as touched when content covers more than BORDER_TOUCH_RATIO of
+  // it within BORDER_TOUCH_BAND sampled cells of the edge (cells above
+  // BORDER_TOUCH_ALPHA). The band catches crops whose content sits a pixel or
+  // two inside the border, where a single border row would read as empty.
   const BORDER_FEATHER = 0.11;
   const BORDER_TOUCH_RATIO = 0.03;
+  const BORDER_TOUCH_BAND = 3;
+  const BORDER_TOUCH_ALPHA = 0.12;
 
   const BLOOM_SCALE = 0.25;
   const BLOOM_ALPHA = 0.5;
@@ -141,10 +146,10 @@
     const naturalHeight = image.naturalHeight || image.height;
     if (!naturalWidth || !naturalHeight) return null;
 
-    // Fit the whole source into the canvas ("contain"), top-anchored: wider
-    // crops keep their full width and sit at the top of the frame with
-    // transparent space below, so sources with different aspect ratios share
-    // one consistent frame without cropping or stretching.
+    // Fit the whole source into the canvas ("contain"), centered on both axes:
+    // wider crops keep their full width and get equal space above and below,
+    // so sources with different aspect ratios share one consistent, centered
+    // frame without cropping or stretching.
     const sourceAspect = naturalWidth / naturalHeight;
     const targetAspect = cols / rows;
     let innerLeft = 0;
@@ -153,6 +158,7 @@
     let innerHeight = rows;
     if (sourceAspect > targetAspect) {
       innerHeight = Math.max(1, Math.round(cols / sourceAspect));
+      innerTop = Math.round((rows - innerHeight) / 2);
     } else if (sourceAspect < targetAspect) {
       innerWidth = Math.max(1, Math.round(rows * sourceAspect));
       innerLeft = Math.round((cols - innerWidth) / 2);
@@ -322,17 +328,39 @@
     let touchBottom;
     let touchLeft;
     if (cutout) {
+      const bandY = Math.min(BORDER_TOUCH_BAND, innerHeight);
+      const bandX = Math.min(BORDER_TOUCH_BAND, innerWidth);
       let topHits = 0;
       let rightHits = 0;
       let bottomHits = 0;
       let leftHits = 0;
       for (let col = innerLeft; col < innerRight; col++) {
-        if (alpha[innerTop * cols + col] > 0.5) topHits += 1;
-        if (alpha[(innerBottom - 1) * cols + col] > 0.5) bottomHits += 1;
+        for (let d = 0; d < bandY; d++) {
+          if (alpha[(innerTop + d) * cols + col] > BORDER_TOUCH_ALPHA) {
+            topHits += 1;
+            break;
+          }
+        }
+        for (let d = 0; d < bandY; d++) {
+          if (alpha[(innerBottom - 1 - d) * cols + col] > BORDER_TOUCH_ALPHA) {
+            bottomHits += 1;
+            break;
+          }
+        }
       }
       for (let row = innerTop; row < innerBottom; row++) {
-        if (alpha[row * cols + innerLeft] > 0.5) leftHits += 1;
-        if (alpha[row * cols + innerRight - 1] > 0.5) rightHits += 1;
+        for (let d = 0; d < bandX; d++) {
+          if (alpha[row * cols + innerLeft + d] > BORDER_TOUCH_ALPHA) {
+            leftHits += 1;
+            break;
+          }
+        }
+        for (let d = 0; d < bandX; d++) {
+          if (alpha[row * cols + innerRight - 1 - d] > BORDER_TOUCH_ALPHA) {
+            rightHits += 1;
+            break;
+          }
+        }
       }
       touchTop = topHits / innerWidth > BORDER_TOUCH_RATIO;
       touchRight = rightHits / innerHeight > BORDER_TOUCH_RATIO;
