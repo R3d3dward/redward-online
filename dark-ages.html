@@ -20,13 +20,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Open+Sans:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script>
     (function () {
+      var root = document.documentElement;
+      root.classList.add("has-particles");
+      window.setTimeout(function () {
+        if (!root.classList.contains("particles-ready")) root.classList.remove("has-particles");
+      }, 4000);
       try {
         var saved = localStorage.getItem("redward-theme");
-        if (saved === "light") document.documentElement.removeAttribute("data-theme");
+        if (saved === "light") root.removeAttribute("data-theme");
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=20261228-17">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-18">
 </head>
 <body class="page-project">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -155,9 +160,9 @@
     </div>
   </footer>
 
-  <script src="js/music-data.js?v=20261228-17" defer></script>
-  <script src="js/music.js?v=20261228-17" defer></script>
-  <script src="js/particle-images.js?v=20261228-17" defer></script>
-  <script src="js/main.js?v=20261228-17" defer></script>
+  <script src="js/music-data.js?v=20261228-18" defer></script>
+  <script src="js/music.js?v=20261228-18" defer></script>
+  <script src="js/particle-images.js?v=20261228-18" defer></script>
+  <script src="js/main.js?v=20261228-18" defer></script>
 </body>
 </html>

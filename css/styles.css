@@ -72,9 +72,13 @@ canvas.particle-image {
   max-width: 100%;
 }
 
+html.has-particles img[data-particle-image] {
+  opacity: 0;
+}
+
 .particle-image {
   background: var(--surface);
-  animation: particle-image-in 0.4s ease both;
+  animation: particle-image-in 0.35s ease both;
 }
 
 @keyframes particle-image-in {
@@ -2753,11 +2757,12 @@ body.has-player {
 
 .testimonial-slide .testimonial-head {
   margin-bottom: 20px;
+  gap: 16px;
 }
 
 .testimonial-slide .testimonial-avatar {
-  width: 62px;
-  height: 72px;
+  width: 96px;
+  height: 112px;
 }
 
 .testimonial-slide .testimonial-head h2 {

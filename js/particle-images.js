@@ -12,6 +12,8 @@
   const SELECTOR = "img[data-particle-image]";
   const TAU = Math.PI * 2;
 
+  document.documentElement.classList.add("particles-ready");
+
   // Tuning knobs:
   // TARGET_COLUMNS sets how many dots span a large image's width.
   // MIN_PITCH / MAX_PITCH bound the dot spacing (CSS px); small portraits get
@@ -34,33 +36,33 @@
   // brighter dots rise farther, like the audio visualizer.
   // DEPTH_* project a luminance depth map: each dot's target z slowly
   // oscillates +/- DEPTH_AMPLITUDE (10%) and drives parallax, size and glow.
-  const TARGET_COLUMNS = 104;
+  const TARGET_COLUMNS = 112;
   const MIN_PITCH = 1.75;
   const MAX_PITCH = 4.0;
   const DOT_MIN_RATIO = 0.16;
-  const DOT_MAX_RATIO = 0.72;
+  const DOT_MAX_RATIO = 0.68;
   const MIN_DOT = 0.5;
   const MAX_DOT_FLOOR = 1.6;
   const DOT_SIZE_CURVE = 0.85;
-  const ALPHA_FLOOR = 0.08;
-  const ALPHA_GAIN = 0.88;
-  const ALPHA_CURVE = 0.92;
-  const CONTRAST_LOW = 0.03;
-  const CONTRAST_HIGH = 0.97;
-  const SHARPEN = 0.7;
-  const CLARITY = 0.45;
+  const ALPHA_FLOOR = 0.06;
+  const ALPHA_GAIN = 0.84;
+  const ALPHA_CURVE = 0.95;
+  const CONTRAST_LOW = 0.02;
+  const CONTRAST_HIGH = 0.98;
+  const SHARPEN = 0.72;
+  const CLARITY = 0.5;
   const CLARITY_RADIUS = 2;
-  const DARK_GAMMA = 1.4;
-  const LIGHT_GAMMA = 1.3;
+  const DARK_GAMMA = 1.28;
+  const LIGHT_GAMMA = 1.22;
   const TRANSPARENT_CUTOFF = 0.08;
   const EDGE_ALPHA_POWER = 0.6;
   const BACKLIT_THRESHOLD = 0.16;
 
   const BLOOM_SCALE = 0.25;
-  const BLOOM_ALPHA = 0.55;
+  const BLOOM_ALPHA = 0.42;
   const SMALL_CANVAS_WIDTH = 140; // avatars use a tighter, subtler bloom
   const SMALL_BLOOM_SCALE = 0.5;
-  const SMALL_BLOOM_ALPHA = 0.4;
+  const SMALL_BLOOM_ALPHA = 0.36;
 
   const LIFETIME_MIN = 4.2; // seconds
   const LIFETIME_MAX = 8.2;
@@ -315,7 +317,7 @@
     const basePitch = Math.min(pitchX, pitchY);
     const minDot = Math.max(MIN_DOT, basePitch * DOT_MIN_RATIO);
     const maxDot = Math.max(MAX_DOT_FLOOR, basePitch * DOT_MAX_RATIO);
-    const maxSizeCss = basePitch * 0.88;
+    const maxSizeCss = basePitch * 0.86;
     const centerX = cssWidth / 2;
     const centerY = cssHeight / 2;
 
@@ -766,6 +768,7 @@
       if (!layoutRecord(record)) {
         instances.delete(record);
         delete canvas.__particleRecord;
+        image.removeAttribute("data-particle-image");
         if (canvas.isConnected) canvas.replaceWith(image);
         return;
       }
@@ -796,6 +799,7 @@
         "error",
         () => {
           delete image.dataset.particleState;
+          image.removeAttribute("data-particle-image");
         },
         { once: true }
       );
