@@ -1,5 +1,5 @@
 /* ==========================================================================
-   POCKETS // EXTRACT — hidden data extraction console
+   POCKETS // INJECT — hidden data injection console
    Thin-line retro-terminal aesthetic, coral particle accent.
    ========================================================================== */
 
@@ -239,6 +239,8 @@ button {
 }
 
 .hero h1 {
+  position: relative;
+  z-index: 1;
   margin: 0 0 14px;
   font-family: var(--font-pixel);
   font-size: clamp(2.3rem, 6.6vw, 4.2rem);
@@ -252,6 +254,37 @@ button {
 .hero h1 .accent {
   color: var(--accent);
   text-shadow: 0 0 28px rgba(250, 104, 98, 0.55);
+}
+
+/* Particle-text titles (shared js/particle-text.js). The DOM text is hidden
+   while fonts are sampled or the particle canvas is active. */
+html.particle-titles-loading .hero h1,
+html.particle-titles-loading .hero h1 .accent,
+html.particle-titles-loading .win-title,
+html.particle-titles-loading .win-title .accent,
+.hero h1.has-particle-title-pending,
+.hero h1.has-particle-title-pending .accent,
+.hero h1.has-particle-title,
+.hero h1.has-particle-title .accent,
+.win-title.has-particle-title-pending,
+.win-title.has-particle-title-pending .accent,
+.win-title.has-particle-title,
+.win-title.has-particle-title .accent {
+  color: transparent;
+  text-shadow: none;
+}
+
+.particle-title-canvas {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .hero-copy {
@@ -767,6 +800,8 @@ button {
 }
 
 .win-title {
+  position: relative;
+  z-index: 1;
   margin: 0 0 10px;
   font-family: var(--font-pixel);
   font-size: clamp(1.7rem, 4vw, 2.4rem);
@@ -789,13 +824,6 @@ button {
   color: var(--accent);
 }
 
-.win-copy {
-  margin: 0 0 8px;
-  max-width: 720px;
-  font-size: 0.88rem;
-  color: var(--text);
-}
-
 .win-stats {
   margin: 0 0 14px;
   font-size: 0.62rem;
@@ -804,17 +832,25 @@ button {
   color: var(--muted);
 }
 
-.win-fragment {
+.win-log {
   margin: 0;
   padding: 12px 14px;
-  border: 1px dashed rgba(255, 129, 122, 0.35);
+  border: 1px dashed rgba(139, 227, 194, 0.35);
   background: rgba(0, 0, 0, 0.35);
-  color: var(--accent);
+  color: var(--text);
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   line-height: 1.7;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.win-log-cmd {
+  color: var(--accent);
+}
+
+.win-log-ok {
+  color: var(--mint);
 }
 
 /* ---------- Log + manifest ---------- */
@@ -1147,6 +1183,11 @@ button {
   .win-panel {
     padding: 18px 14px;
   }
+
+  .win-log {
+    padding: 10px;
+    font-size: 0.6rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1156,5 +1197,33 @@ button {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+
+  html.particle-titles-loading .hero h1,
+  .hero h1.has-particle-title-pending,
+  .hero h1.has-particle-title {
+    color: var(--ink);
+    text-shadow: 0 0 30px rgba(250, 104, 98, 0.2);
+  }
+
+  html.particle-titles-loading .hero h1 .accent,
+  .hero h1.has-particle-title-pending .accent,
+  .hero h1.has-particle-title .accent {
+    color: var(--accent);
+    text-shadow: 0 0 28px rgba(250, 104, 98, 0.55);
+  }
+
+  html.particle-titles-loading .win-title,
+  .win-title.has-particle-title-pending,
+  .win-title.has-particle-title {
+    color: var(--ink);
+    text-shadow: 0 0 26px rgba(139, 227, 194, 0.25);
+  }
+
+  html.particle-titles-loading .win-title .accent,
+  .win-title.has-particle-title-pending .accent,
+  .win-title.has-particle-title .accent {
+    color: var(--accent);
+    text-shadow: inherit;
   }
 }

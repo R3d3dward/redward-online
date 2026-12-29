@@ -1,5 +1,5 @@
-/* POCKETS // EXTRACT — buffer transfer puzzle.
-   A data-extraction reskin of the classic river-crossing puzzle:
+/* POCKETS // INJECT — buffer injection puzzle.
+   A data-injection reskin of the classic river-crossing puzzle:
    - SYSADMIN_DAEMON (policeman): sandboxes ROGUE_WORM, holds an AUTHKEY.
    - ROGUE_WORM (thief): cannot share a buffer with any other packet unless
      SYSADMIN_DAEMON is there; holds no AUTHKEY.
@@ -385,7 +385,7 @@
       } else if (queue.length >= MAX_QUEUE) {
         hint = "Queue full (2 / 2). Initiate the transfer, or click a queued packet to unload it.";
       }
-      if (finished) hint = "Extraction complete. Purge the session to run it again.";
+      if (finished) hint = "Injection complete. Purge the session to run it again.";
       queueHintEl.textContent = hint;
       queueHintEl.classList.toggle("is-warn", queue.length >= MAX_QUEUE);
     }
@@ -400,9 +400,20 @@
   const renderWinPanel = () => {
     const won = dest.size === PACKETS.length;
     finished = won;
-    if (winEl) winEl.hidden = !won;
+    if (winEl) {
+      const wasHidden = winEl.hidden;
+      winEl.hidden = !won;
+      if (
+        won &&
+        wasHidden &&
+        window.ParticleText &&
+        typeof window.ParticleText.initPageTitles === "function"
+      ) {
+        window.ParticleText.initPageTitles();
+      }
+    }
     if (won && winStatsEl) {
-      winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / PACKETS: ${PACKETS.length} / ${PACKETS.length}`;
+      winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / FRAGMENTS: ${PACKETS.length} / ${PACKETS.length}`;
     }
   };
 
@@ -559,14 +570,14 @@
     burstAtBridge(direction, "ok");
 
     if (dest.size === PACKETS.length) {
-      addLog("EXTRACTION COMPLETE — 8 / 8 packets secured in the VAULT.", "win", "WIN");
+      addLog("INJECTION COMPLETE — 8 / 8 fragments committed. Engram_4c1a is resident.", "win", "WIN");
       window.setTimeout(() => {
         if (window.ExtractFx) window.ExtractFx.celebrate();
       }, 320);
       if (winEl) {
         winEl.hidden = false;
         if (winStatsEl) {
-          winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / PACKETS: ${PACKETS.length} / ${PACKETS.length}`;
+          winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / FRAGMENTS: ${PACKETS.length} / ${PACKETS.length}`;
         }
         winEl.scrollIntoView({
           behavior: prefersReducedMotion() ? "auto" : "smooth",
@@ -581,14 +592,15 @@
     addLog("LINK UP — NODE 07 responding. Console v0.7.3.", "sys");
     if (restored) {
       addLog(
-        `SESSION RESTORED — ${dest.size} / ${PACKETS.length} packets already in the VAULT.`,
+        `SESSION RESTORED — ${dest.size} / ${PACKETS.length} fragments already in the VAULT.`,
         "sys"
       );
     } else {
-      addLog("8 packets quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
+      addLog("8 fragments quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
+      addLog("Manifest: 8 fragments — 1 engram.", "sys");
     }
     if (dest.size === PACKETS.length) {
-      addLog("EXTRACTION COMPLETE — vault sealed.", "win", "WIN");
+      addLog("INJECTION COMPLETE — vault sealed.", "win", "WIN");
     } else if (!restored) {
       addLog("Queue 1-2 packets from the linked buffer, then initiate transfer.", "sys");
     }
@@ -606,7 +618,7 @@
     if (winEl) winEl.hidden = true;
     renderAll();
     addLog("SESSION PURGED — buffers reset to factory defaults.", "sys");
-    addLog("8 packets quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
+    addLog("8 fragments quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
     addLog("Queue 1-2 packets from the linked buffer, then initiate transfer.", "sys");
   };
 
@@ -648,7 +660,7 @@
   const restored = load();
   renderAll();
   if (dest.size === PACKETS.length && winStatsEl) {
-    winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / PACKETS: ${PACKETS.length} / ${PACKETS.length}`;
+    winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / FRAGMENTS: ${PACKETS.length} / ${PACKETS.length}`;
   }
   bootLog(restored);
 })();
