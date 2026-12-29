@@ -18,7 +18,8 @@ redward-online/
 ├── js/
 │   ├── main.js               PJAX page swaps, works filter, YouTube embeds, lightbox, testimonial carousel
 │   ├── music-data.js         Generated playlist metadata from MP3 ID3 tags
-│   └── music.js              Persistent bottom audio player + works album/track controller
+│   ├── music.js              Persistent bottom audio player + works album/track controller
+│   └── particle-images.js    Renders marked photos as particle halftone canvases
 ├── assets/
 │   ├── images/               Optimized WebP images, dark-ages pages, video thumbnails
 │   ├── audio/<release>/      BRAINROT MP3s organized by release (61 tracks)
@@ -75,7 +76,15 @@ The `.online` renewal at some registrars is around $35/yr. Porkbun currently lis
 
 ## Dark mode
 
-Every page has a theme toggle: in the header on interior pages and as a floating top-right button on the home page. The player follows the theme too: light mode renders the player as white glass with black particles, dark controls, and dark text; dark mode keeps the dark glass with coral particles and white text. The player (track info, library panel, timeline, and controls) uses the pixel font **Pixelify Sans** (loaded from Google Fonts) via the `--font-pixel` CSS variable for a matching digital look. **Dark mode is the default** (`<html data-theme="dark">` on every page); visitors can switch to light with the toggle, and the chosen theme is saved in `localStorage` under `redward-theme`, so it persists across reloads and PJAX navigation. A tiny inline script in each page's `<head>` removes `data-theme` before paint when the saved preference is light, avoiding a flash. Theme colors and component overrides live in the `html[data-theme="dark"]` block at the bottom of `css/styles.css`; the toggle behavior lives in `initTheme` / `ensureThemeToggle` in `js/main.js`.
+Every page has a theme toggle: in the header on interior pages and as a floating top-right button on the home page. The player follows the theme too: light mode renders the player as white glass with black particles, dark controls, and dark text; dark mode keeps the dark glass with coral particles and white text. The player (track info, library panel, timeline, and controls) uses the pixel font **Pixelify Sans** (loaded from Google Fonts) via the `--font-pixel` CSS variable for a matching digital look. **Dark mode is the default** (`<html data-theme="dark">` on every page); visitors can switch to light with the toggle, and the chosen theme is saved in `localStorage` under `redward-theme`, so it persists across reloads and PJAX navigation. A tiny inline script in each page's `<head>` removes `data-theme` before paint when the saved preference is light, avoiding a flash. Theme colors and component overrides live in the `html[data-theme="dark"]` block at the bottom of `css/styles.css`; the toggle behavior lives in `initTheme` / `ensureThemeToggle` in `js/main.js`. The particle portraits (see below) follow the same theme colors and re-render when the theme is toggled.
+
+## Particle images
+
+Portrait and photo images marked with `data-particle-image` are rendered as halftone particle canvases that match the player's particles: crisp square dots on a regular lattice, coral (`rgb(255, 132, 114)`) in dark mode and near-black (`rgb(10, 14, 20)`) in light mode. Currently marked: the welcome photo (`welcome.html`), the about portrait (`about.html`), and all ten testimonial portraits (`testimonials.html`). Works artwork/video thumbnails, the dark-ages screenplay pages, and the home logo stay as normal images so artwork and readable pages aren't degraded; add `data-particle-image` to any other `<img>` to opt it in.
+
+The renderer lives in `js/particle-images.js`. It downsamples each marked image (cover-cropped to the element's box, matching `object-fit: cover`) into a grid of luminance values, stretches contrast with per-image 3rd/97th percentiles, applies an unsharp pass to keep facial features and edges, and draws each cell as a dot whose size and opacity follow the tone (`DARK_GAMMA` / `LIGHT_GAMMA` keep midtone backgrounds from filling in). Transparent cutout pixels (as in `author-large.webp`) are skipped and soft alpha edges are honoured. Dark mode dots follow the light parts of the photo, except for strongly backlit photos where the center subject is much darker than the border — those dot the subject instead (`BACKLIT_THRESHOLD`). The canvas gets `role="img"` + `aria-label` from the original `alt` (or `aria-hidden="true"` when decorative), and if JS is disabled or sampling fails the original `<img>` remains.
+
+The canvas re-renders on theme changes (`MutationObserver` on `data-theme`), window resize, and PJAX page changes (`redward:pagechange`), and honours device pixel ratio up to 2× (dots are clamped to the lattice pitch so they never merge on 1× displays). Tuning knobs at the top of `js/particle-images.js`: `TARGET_COLUMNS`, `MIN_PITCH`, `MAX_PITCH`, `DOT_MIN_RATIO`, `DOT_MAX_RATIO`, `MIN_DOT`, `MAX_DOT_FLOOR`, `ALPHA_FLOOR`, `ALPHA_GAIN`, `CONTRAST_LOW`, `CONTRAST_HIGH`, `SHARPEN`, `DARK_GAMMA`, `LIGHT_GAMMA`, `TRANSPARENT_CUTOFF`, `BACKLIT_THRESHOLD`, `GAMMA_SIZE`, and `GAMMA_ALPHA`.
 
 ## Contact form
 

@@ -66,9 +66,25 @@ body {
 }
 
 img,
-svg {
+svg,
+canvas.particle-image {
   display: block;
   max-width: 100%;
+}
+
+.particle-image {
+  background: var(--surface);
+  animation: particle-image-in 0.4s ease both;
+}
+
+@keyframes particle-image-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 a {
@@ -560,7 +576,8 @@ strong {
   background: var(--accent-soft);
 }
 
-.welcome-photo img {
+.welcome-photo img,
+.welcome-photo .particle-image {
   width: 100%;
   height: auto;
   border: 1px solid var(--line);
@@ -614,7 +631,8 @@ strong {
   border: 1px solid var(--line);
 }
 
-.profile-card .author-thumb img {
+.profile-card .author-thumb img,
+.profile-card .author-thumb .particle-image {
   width: 100%;
   height: auto;
 }
@@ -2703,7 +2721,8 @@ body.has-player {
   cursor: grabbing;
 }
 
-.testimonial-viewport img {
+.testimonial-viewport img,
+.testimonial-viewport .particle-image {
   -webkit-user-drag: none;
   pointer-events: none;
 }
