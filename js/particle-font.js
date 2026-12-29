@@ -499,6 +499,7 @@
       Array.isArray(options.lineBreaks) && options.lineBreaks.length
         ? new Set(options.lineBreaks)
         : null;
+    const noWrap = Boolean(options.noWrap);
 
     const rawLines = [];
     for (const indices of paragraphs) {
@@ -545,6 +546,7 @@
         const candidateWidth = Math.max(0, candidateCost - letterSpacingPx);
         if (
           !breakSet &&
+          !noWrap &&
           tokens.length &&
           contentWidth !== Infinity &&
           candidateWidth > contentWidth + 0.01

@@ -346,17 +346,30 @@ strong {
 
 html.particle-titles-loading .page-heading h1,
 html.particle-titles-loading .page-heading h1 .accent,
+html.particle-titles-loading .player-bar .player-track,
 .page-heading h1.has-particle-title-pending,
 .page-heading h1.has-particle-title-pending .accent,
 .page-heading h1.has-particle-title,
-.page-heading h1.has-particle-title .accent {
+.page-heading h1.has-particle-title .accent,
+.player-bar .player-track.has-particle-title-pending,
+.player-bar .player-track.has-particle-title {
   color: transparent;
+}
+
+.player-bar .player-track.has-particle-title-pending,
+.player-bar .player-track.has-particle-title {
+  position: relative;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html.particle-titles-loading .page-heading h1,
   .page-heading h1.has-particle-title-pending,
-  .page-heading h1.has-particle-title {
+  .page-heading h1.has-particle-title,
+  html.particle-titles-loading .player-bar .player-track,
+  .player-bar .player-track.has-particle-title-pending,
+  .player-bar .player-track.has-particle-title {
     color: var(--ink);
   }
 
@@ -2975,8 +2988,9 @@ html[data-theme="dark"] .track-item + .track-item {
 }
 
 .player-bar .player-track {
-  font-size: 1.04rem;
+  font-size: 1.25rem;
   letter-spacing: 0.015em;
+  line-height: 1.32;
 }
 
 .player-bar .player-album {

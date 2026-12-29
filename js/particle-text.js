@@ -1,14 +1,16 @@
-/* redward.online — living particle text renderer for page titles.
+/* redward.online — living particle text renderer for page titles and the player.
 
    Each character is broken into a shared em-space lattice. Every cell covered
-   by either font stores its coverage in both fonts plus each font's weighted
+   by any font in the rotation stores coverage plus each font's weighted
    centroid in that cell. Cells are sampled randomly several times a second:
    coverage drives how long a particle lives and how bright it is, while font
    changes propagate as wavy fronts or Voronoi growth. When a cell changes font
    a new particle is placed immediately and the old one lingers + fades out, so
    the interpolation happens through living particles instead of a global tween.
 
-   The real DOM heading stays for screen readers and is the fallback under
+   Fonts rotate through Open Sans 800 → Pixelify Sans 700 → UnifrakturCook 700
+   (the player track title starts on Pixelify Sans so it matches the player).
+   The real DOM text stays for screen readers and is the fallback under
    prefers-reduced-motion or when fonts/canvas fail.
 
    Public API (window.ParticleText):
@@ -28,16 +30,22 @@
   const TAU = Math.PI * 2;
 
   // Tuning knobs:
-  // GRID_OPTIONS must match between both fonts so cell slots map 1:1.
+  // GRID perEm must match between all fonts in a rotation so cell slots map
+  // 1:1. Page titles use the dense 22 cells/em lattice; the smaller player
+  // title uses 13 cells/em so 1–2px dots stay legible at 1rem.
   // SPAWN_COVERAGE is the minimum glyph coverage for a cell to spawn a particle;
   // coverage scales both lifetime and brightness.
   // HOLD_DURATION / WAVE_DURATION / VORONOI_DURATION drive the bounce timeline.
   // CELL_SAMPLES_PER_SECOND is the average number of random samples per cell
-  // per second; STRAY_SPAWNS_PER_SECOND adds occasional opposite-font sparks.
-  const SELECTOR = ".page-heading h1";
-  const DISPLAY_FONT = { family: "Open Sans", weight: 800, style: "normal" };
-  const DIGITAL_FONT = { family: "Pixelify Sans", weight: 700, style: "normal" };
-  const GRID_OPTIONS = { perEm: 22, emSize: 160, threshold: 0.08 };
+  // per second; STRAY_SPAWNS_PER_SECOND adds occasional other-font sparks.
+  const OPEN_SANS = { family: "Open Sans", weight: 800, style: "normal" };
+  const PIXELIFY = { family: "Pixelify Sans", weight: 700, style: "normal" };
+  const FRAKTUR = { family: "UnifrakturCook", weight: 700, style: "normal" };
+  const FONT_ROTATION = [OPEN_SANS, PIXELIFY, FRAKTUR];
+  const PLAYER_ROTATION = [PIXELIFY, FRAKTUR, OPEN_SANS];
+
+  const EM_SIZE = 160;
+  const COVERAGE_THRESHOLD = 0.08;
   const SPAWN_COVERAGE = 0.08;
   const DOT_RATIO = 0.62;
   const BASE_ALPHA = 0.96;
@@ -66,6 +74,31 @@
   const DRIFT_X_RATIO = 0.6;
   const DRIFT_Y_RATIO = 0.7;
   const MAX_DPR = 2;
+
+  const TITLE_TARGETS = [
+    {
+      kind: "page",
+      selector: ".page-heading h1",
+      fonts: FONT_ROTATION,
+      initialFont: 0,
+      gridPerEm: 22,
+      truncate: false,
+      paddingScale: 0.5,
+      paddingMin: 24,
+      observeText: false,
+    },
+    {
+      kind: "player",
+      selector: ".player-bar .player-track",
+      fonts: PLAYER_ROTATION,
+      initialFont: 0,
+      gridPerEm: 16,
+      truncate: true,
+      paddingScale: 0.42,
+      paddingMin: 7,
+      observeText: true,
+    },
+  ];
 
   const PALETTE_DARK = {
     normal: "rgb(255, 132, 114)",
@@ -108,12 +141,15 @@
     document.documentElement.getAttribute("data-theme") === "dark";
 
   const normalizeFonts = (value) => {
-    if (!value) return [null, null];
-    if (Array.isArray(value)) {
-      const first = value[0] || null;
-      return [first, value[1] || first];
-    }
-    return [value, value];
+    if (!value) return [];
+    const list = Array.isArray(value) ? value : [value];
+    return list.filter(Boolean);
+  };
+
+  const normalizeFontIndex = (value, count) => {
+    if (!count) return 0;
+    const index = Number.isInteger(value) ? value : 0;
+    return ((index % count) + count) % count;
   };
 
   /* ---------- Shared animation loop ---------- */
@@ -129,27 +165,14 @@
     rafId = window.requestAnimationFrame(frame);
   };
 
-  // Titles only shimmer/morph slowly; 30 fps is visually identical to 60 fps
-  // and halves the per-frame canvas work on pages with a particle heading.
-  const TITLE_FRAME_INTERVAL = 1000 / 30;
-  let frameDebt = 0;
-
   const frame = (now) => {
     rafId = 0;
     if (document.visibilityState === "hidden") {
       lastFrameTime = 0;
-      frameDebt = 0;
       return;
     }
-    const rawDt = lastFrameTime ? Math.min(100, now - lastFrameTime) : TITLE_FRAME_INTERVAL;
+    const dt = lastFrameTime ? Math.min(50, now - lastFrameTime) : 16.67;
     lastFrameTime = now;
-    frameDebt += rawDt;
-    if (frameDebt < TITLE_FRAME_INTERVAL) {
-      rafId = window.requestAnimationFrame(frame);
-      return;
-    }
-    const dt = Math.min(50, frameDebt);
-    frameDebt = 0;
     let active = false;
     renderers.forEach((renderer) => {
       if (renderer.destroyed || !renderer.visible) return;
@@ -160,7 +183,6 @@
       rafId = window.requestAnimationFrame(frame);
     } else {
       lastFrameTime = 0;
-      frameDebt = 0;
     }
   };
 
@@ -171,7 +193,6 @@
         rafId = 0;
       }
       lastFrameTime = 0;
-      frameDebt = 0;
     } else {
       scheduleFrame();
     }
@@ -195,10 +216,18 @@
     }
     if (!ctx) return null;
 
+    const initialFonts = normalizeFonts(
+      options.fonts || [options.fromFont, options.toFont]
+    );
+    const initialFontIndex = normalizeFontIndex(
+      options.fontIndex || 0,
+      initialFonts.length || 1
+    );
+
     const state = {
       canvas,
       ctx,
-      fonts: normalizeFonts(options.fonts || [options.fromFont, options.toFont]),
+      fonts: initialFonts,
       runs: options.runs !== undefined ? options.runs : options.text || "",
       fontSize:
         Number(options.fontSize) > 0 ? Number(options.fontSize) : 48,
@@ -219,6 +248,7 @@
         options.transform === "lowercase"
           ? options.transform
           : "none",
+      noWrap: Boolean(options.noWrap),
       autoMorph: options.autoMorph !== false,
       dpr: Math.min(window.devicePixelRatio || 1, MAX_DPR),
       pitch: 3,
@@ -231,9 +261,9 @@
       phase: "intro",
       phaseElapsed: 0,
       phaseDuration: INTRO_DURATION,
-      targetFont: options.fontIndex === 1 ? 1 : 0,
-      fromFont: options.fontIndex === 1 ? 1 : 0,
-      toFont: options.fontIndex === 1 ? 1 : 0,
+      targetFont: initialFontIndex,
+      fromFont: initialFontIndex,
+      toFont: initialFontIndex,
       pattern: "wave",
       progress: 1,
       transitionCount: 0,
@@ -283,32 +313,68 @@
       };
     };
 
-    const buildCells = (layout, fontA, fontB) => {
+    const buildCells = (layout, fonts) => {
       const cells = [];
-      const glyphsA = fontA.glyphs;
-      const glyphsB = fontB.glyphs;
-      const grid = fontA.grid;
+      const master = fonts[0];
+      const grid = master.grid;
       const cols = grid.cols;
       const rows = grid.rows;
       const perEm = grid.perEm;
       const slotCount = cols * rows;
       const fontSize = state.fontSize;
+      const fontCount = fonts.length;
+      const glyphMaps = new Array(fontCount);
+      for (let f = 0; f < fontCount; f++) glyphMaps[f] = fonts[f].glyphs;
 
       for (let k = 0; k < layout.placements.length; k++) {
         const placement = layout.placements[k];
         const codepoint = placement.char.codePointAt(0);
-        const glyphA = glyphsA.get(codepoint) || null;
-        const glyphB = glyphsB.get(codepoint) || null;
-        if (!glyphA && !glyphB) continue;
+        const glyphs = new Array(fontCount);
+        let hasAnyGlyph = false;
+        for (let f = 0; f < fontCount; f++) {
+          const glyph = glyphMaps[f].get(codepoint) || null;
+          glyphs[f] = glyph;
+          if (glyph) hasAnyGlyph = true;
+        }
+        if (!hasAnyGlyph) continue;
 
         for (let slot = 0; slot < slotCount; slot++) {
-          const indexA = glyphA ? glyphA.slotIndex[slot] : -1;
-          const indexB = glyphB ? glyphB.slotIndex[slot] : -1;
-          if (indexA < 0 && indexB < 0) continue;
+          let supported = false;
+          for (let f = 0; f < fontCount; f++) {
+            const glyph = glyphs[f];
+            if (glyph && glyph.slotIndex[slot] >= 0) {
+              supported = true;
+              break;
+            }
+          }
+          if (!supported) continue;
 
-          const covA = indexA >= 0 ? glyphA.coverage[slot] : 0;
-          const covB = indexB >= 0 ? glyphB.coverage[slot] : 0;
-          if (covA < SPAWN_COVERAGE && covB < SPAWN_COVERAGE) continue;
+          const cov = new Array(fontCount);
+          const px = new Array(fontCount);
+          const py = new Array(fontCount);
+          let covered = false;
+          const masterGlyph = glyphs[0];
+          const masterAdvance = masterGlyph ? masterGlyph.advance : 1;
+          for (let f = 0; f < fontCount; f++) {
+            const glyph = glyphs[f];
+            const index = glyph ? glyph.slotIndex[slot] : -1;
+            const coverage = index >= 0 ? glyph.coverage[slot] : 0;
+            if (coverage >= SPAWN_COVERAGE) covered = true;
+            cov[f] = coverage;
+            if (index >= 0) {
+              const glyphAdvance =
+                glyph.advance > 0 ? glyph.advance : masterAdvance;
+              const scaleX =
+                glyphAdvance > 0 ? masterAdvance / glyphAdvance : 1;
+              px[f] =
+                placement.penX + glyph.u[index] * fontSize * scaleX;
+              py[f] = placement.baseline + glyph.v[index] * fontSize;
+            } else {
+              px[f] = 0;
+              py[f] = 0;
+            }
+          }
+          if (!covered) continue;
 
           const col = slot % cols;
           const row = (slot - col) / cols;
@@ -317,33 +383,17 @@
           const gx = placement.penX + gridU * fontSize;
           const gy = placement.baseline + gridV * fontSize;
 
-          let ax = 0;
-          let ay = 0;
-          let bx = 0;
-          let by = 0;
-          if (indexA >= 0) {
-            ax = placement.penX + glyphA.u[indexA] * fontSize;
-            ay = placement.baseline + glyphA.v[indexA] * fontSize;
-          }
-          if (indexB >= 0) {
-            bx = placement.penX + glyphB.u[indexB] * fontSize;
-            by = placement.baseline + glyphB.v[indexB] * fontSize;
-          }
-
           cells.push({
-            ax,
-            ay,
-            bx,
-            by,
-            covA,
-            covB,
+            cov,
+            px,
+            py,
             gx,
             gy,
             accent: placement.accent,
             seed: hash01(
               placement.charIndex * 131.7 + slot * 17.31 + 1.7
             ),
-            font: state.targetFont,
+            font: normalizeFontIndex(state.targetFont, fontCount),
             active: null,
             threshold: 0,
             raw: 0,
@@ -354,10 +404,10 @@
     };
 
     const spawnCellParticle = (cell, fontId, delay, stray) => {
-      const coverage = fontId === 0 ? cell.covA : cell.covB;
-      if (coverage < SPAWN_COVERAGE) return null;
-      const homeX = fontId === 0 ? cell.ax : cell.bx;
-      const homeY = fontId === 0 ? cell.ay : cell.by;
+      const coverage = cell.cov[fontId];
+      if (!(coverage >= SPAWN_COVERAGE)) return null;
+      const homeX = cell.px[fontId];
+      const homeY = cell.py[fontId];
       const rnd = state.random;
       const r1 = rnd();
       const r2 = rnd();
@@ -583,8 +633,7 @@
         sites.push({
           x: minX + prng() * spanX,
           y: minY + prng() * spanY,
-          delay:
-            ((delays[i] + prng() * 0.7) / siteCount) * 0.7,
+          delay: ((delays[i] + prng() * 0.7) / siteCount) * 0.7,
         });
       }
 
@@ -622,9 +671,17 @@
       }
     };
 
-    const beginTransition = (pattern, duration) => {
-      const fromFont = state.targetFont;
-      const toFont = 1 - fromFont;
+    const beginTransition = (pattern, duration, targetFont) => {
+      const fontCount = state.fonts.length;
+      if (fontCount < 2) return;
+      const fromFont = normalizeFontIndex(state.targetFont, fontCount);
+      let toFont;
+      if (targetFont !== undefined && targetFont !== null) {
+        toFont = normalizeFontIndex(targetFont, fontCount);
+        if (toFont === fromFont) return;
+      } else {
+        toFont = (fromFont + 1) % fontCount;
+      }
       state.fromFont = fromFont;
       state.toFont = toFont;
       state.pattern = pattern === "voronoi" ? "voronoi" : "wave";
@@ -643,7 +700,7 @@
     };
 
     const sampleCell = (cell) => {
-      let desired = state.targetFont;
+      let desired = normalizeFontIndex(state.targetFont, state.fonts.length);
       if (state.phase === "transition") {
         desired =
           state.progress >= cell.threshold ? state.toFont : state.fromFont;
@@ -672,14 +729,19 @@
         sampleCell(cells[Math.floor(rnd() * cells.length)]);
       }
 
-      if (STRAY_SPAWNS_PER_SECOND > 0 && state.phase !== "intro") {
+      const fontCount = state.fonts.length;
+      if (
+        STRAY_SPAWNS_PER_SECOND > 0 &&
+        state.phase !== "intro" &&
+        fontCount > 1
+      ) {
         state.strayAccum += (dt / 1000) * STRAY_SPAWNS_PER_SECOND;
         while (state.strayAccum >= 1) {
           state.strayAccum -= 1;
           const cell = cells[Math.floor(rnd() * cells.length)];
-          const other = 1 - cell.font;
-          const coverage = other === 0 ? cell.covA : cell.covB;
-          if (coverage >= SPAWN_COVERAGE) {
+          const other =
+            (cell.font + 1 + Math.floor(rnd() * (fontCount - 1))) % fontCount;
+          if (cell.cov[other] >= SPAWN_COVERAGE) {
             spawnCellParticle(cell, other, 0, true);
           }
         }
@@ -731,9 +793,9 @@
 
     const rebuild = () => {
       if (state.destroyed) return;
-      const fontA = state.fonts[0];
-      const fontB = state.fonts[1] || fontA;
-      if (!fontA) return;
+      const fonts = state.fonts;
+      if (!fonts.length) return;
+      const fontA = fonts[0];
       const dark = isDark();
       syncCanvas();
 
@@ -757,13 +819,14 @@
         boxHeight: state.boxHeight,
         align: state.align,
         transform: state.transform,
+        noWrap: state.noWrap,
       };
       const layout = PF.layoutParticleText(fontA, state.runs, layoutOptions);
-      fontB.ensureGlyphs(layout.text);
+      for (let f = 0; f < fonts.length; f++) fonts[f].ensureGlyphs(layout.text);
       state.titleSeed = hashString(layout.text || "");
       state.random = createRandom(state.titleSeed ^ 0x85ebca6b);
 
-      const cells = buildCells(layout, fontA, fontB);
+      const cells = buildCells(layout, fonts);
       state.cells = cells;
       computeBounds(cells);
 
@@ -773,13 +836,14 @@
       const dotCss = Math.max(0.85, state.pitch * DOT_RATIO);
       state.baseDotSize = Math.max(1, Math.round(dotCss * state.dpr));
 
+      state.targetFont = normalizeFontIndex(state.targetFont, fonts.length);
+      state.fromFont = state.targetFont;
+      state.toFont = state.targetFont;
       state.phase = "intro";
       state.phaseElapsed = 0;
       state.phaseDuration = INTRO_DURATION;
       state.progress = 1;
       state.transitionCount = 0;
-      state.fromFont = state.targetFont;
-      state.toFont = state.targetFont;
 
       const spanX = Math.max(1, state.bounds.width);
       for (let i = 0; i < cells.length; i++) {
@@ -805,8 +869,8 @@
     };
 
     const setFont = (fontIndex, opts = {}) => {
-      if (state.destroyed) return;
-      const target = fontIndex === 1 ? 1 : 0;
+      if (state.destroyed || !state.fonts.length) return;
+      const target = normalizeFontIndex(fontIndex, state.fonts.length);
       if (opts.immediate) {
         for (let i = 0; i < state.cells.length; i++) {
           setCellFont(state.cells[i], target);
@@ -828,7 +892,7 @@
       }
       if (target === state.targetFont) return;
       const pattern = opts.pattern === "voronoi" ? "voronoi" : "wave";
-      beginTransition(pattern, opts.duration || 0);
+      beginTransition(pattern, opts.duration || 0, target);
       scheduleFrame();
     };
 
@@ -854,6 +918,9 @@
       if (nextOptions.align) state.align = nextOptions.align;
       if (nextOptions.transform !== undefined) {
         state.transform = nextOptions.transform;
+      }
+      if (nextOptions.noWrap !== undefined) {
+        state.noWrap = Boolean(nextOptions.noWrap);
       }
       if ("autoMorph" in nextOptions) {
         state.autoMorph = nextOptions.autoMorph !== false;
@@ -936,9 +1003,9 @@
     return controller;
   };
 
-  /* ---------- Page title integration ---------- */
+  /* ---------- Title integration ---------- */
 
-  const collectTitleRuns = (h1) => {
+  const collectTitleRuns = (element) => {
     const runs = [];
     const walk = (node, accent) => {
       if (node.nodeType === 3) {
@@ -959,12 +1026,12 @@
         walk(children[i], nextAccent);
       }
     };
-    walk(h1, false);
+    walk(element, false);
     return runs;
   };
 
-  const readTitleStyle = (h1) => {
-    const computed = window.getComputedStyle(h1);
+  const readTitleStyle = (element) => {
+    const computed = window.getComputedStyle(element);
     const fontSize = parseFloat(computed.fontSize) || 48;
     const spacingRaw = computed.letterSpacing;
     const spacingPx = spacingRaw === "normal" ? 0 : parseFloat(spacingRaw) || 0;
@@ -990,20 +1057,111 @@
     };
   };
 
-  const measureTitleBox = (h1, style) => {
-    const rect = h1.getBoundingClientRect();
+  let measureContext = null;
+  const measureTextWidth = (font, text, fontSize, spacingPx) => {
+    if (!measureContext) {
+      const canvas = document.createElement("canvas");
+      measureContext = canvas.getContext("2d");
+    }
+    if (!measureContext) return 0;
+    const spec = font.spec || {};
+    measureContext.font = `${spec.style || "normal"} ${spec.weight || 400} ${fontSize}px "${spec.family}"`;
+    return measureContext.measureText(text).width + spacingPx * text.length;
+  };
+
+  const fitRunsToWidth = (runs, font, style, maxWidth, ellipsisChar) => {
+    const ellipsis = ellipsisChar || "…";
+    if (!font || !(maxWidth > 0)) return runs;
+    const fontSize = style.fontSize;
+    const spacingPx = style.letterSpacing * fontSize;
+    const chars = [];
+    const accents = [];
+    let pendingSpace = false;
+    let pendingAccent = false;
+
+    for (const run of runs) {
+      if (!run || typeof run.text !== "string") continue;
+      const text =
+        style.transform === "uppercase"
+          ? run.text.toUpperCase()
+          : style.transform === "lowercase"
+            ? run.text.toLowerCase()
+            : run.text;
+      for (const char of text) {
+        if (/\s/.test(char)) {
+          if (chars.length && chars[chars.length - 1] !== " ") {
+            pendingSpace = true;
+            pendingAccent = Boolean(run.accent);
+          }
+        } else {
+          if (pendingSpace) {
+            chars.push(" ");
+            accents.push(pendingAccent);
+            pendingSpace = false;
+          }
+          chars.push(char);
+          accents.push(Boolean(run.accent));
+        }
+      }
+    }
+    while (chars.length && chars[chars.length - 1] === " ") {
+      chars.pop();
+      accents.pop();
+    }
+    if (!chars.length) return runs;
+
+    const fullText = chars.join("");
+    if (measureTextWidth(font, fullText, fontSize, spacingPx) <= maxWidth + 0.01) {
+      return runs;
+    }
+
+    let cut = chars.length - 1;
+    while (cut > 0) {
+      const prefix = chars.slice(0, cut).join("").replace(/\s+$/, "");
+      if (
+        measureTextWidth(font, prefix + ellipsis, fontSize, spacingPx) <=
+        maxWidth + 0.01
+      ) {
+        break;
+      }
+      cut--;
+    }
+    let trimmed = cut;
+    while (trimmed > 0 && chars[trimmed - 1] === " ") trimmed--;
+
+    const outRuns = [];
+    const append = (char, accent) => {
+      const last = outRuns[outRuns.length - 1];
+      if (last && last.accent === accent) last.text += char;
+      else outRuns.push({ text: char, accent });
+    };
+    for (let i = 0; i < trimmed; i++) append(chars[i], accents[i]);
+    append(ellipsis, false);
+    return outRuns;
+  };
+
+  const measureTitleBox = (rect, style, config) => {
     const width = Math.max(1, rect.width);
     const height = Math.max(1, rect.height);
-    const padX = Math.max(24, style.fontSize * 0.5);
-    const padY = Math.max(24, style.fontSize * 0.5);
+    const pad = Math.max(config.paddingMin, style.fontSize * config.paddingScale);
     return {
       width,
       height,
-      padX,
-      padY,
-      boxWidth: Math.round(width + padX * 2),
-      boxHeight: Math.round(height + padY * 2),
+      pad,
+      boxWidth: Math.round(width + pad * 2),
+      boxHeight: Math.round(height + pad * 2),
     };
+  };
+
+  const prepareContent = (element, config, masterFont) => {
+    const style = readTitleStyle(element);
+    const rect = element.getBoundingClientRect();
+    let runs = collectTitleRuns(element);
+    if (config.truncate) {
+      runs = fitRunsToWidth(runs, masterFont, style, Math.max(1, rect.width));
+    }
+    const box = measureTitleBox(rect, style, config);
+    return { style, rect, runs, box };
   };
 
   let pendingEnhances = 0;
@@ -1014,7 +1172,9 @@
   };
 
   const releaseToken = (token) => {
-    if (activeTitles.get(token.h1) === token) activeTitles.delete(token.h1);
+    if (activeTitles.get(token.element) === token) {
+      activeTitles.delete(token.element);
+    }
   };
 
   const cancelTitle = (token) => {
@@ -1024,20 +1184,25 @@
     releaseToken(token);
   };
 
-  const enhanceTitle = async (h1) => {
-    if (!h1 || activeTitles.has(h1) || reducedMotion) return;
+  const enhanceTitle = async (element, config) => {
+    if (!element || activeTitles.has(element) || reducedMotion) return;
     let canvas = null;
     let renderer = null;
     let resizeObserver = null;
+    let mutationObserver = null;
     let relayout = null;
 
     const token = {
-      h1,
+      element,
       cancelled: false,
       cleanup: () => {
         if (resizeObserver) {
           resizeObserver.disconnect();
           resizeObserver = null;
+        }
+        if (mutationObserver) {
+          mutationObserver.disconnect();
+          mutationObserver = null;
         }
         if (relayout) {
           window.removeEventListener("resize", relayout);
@@ -1048,62 +1213,80 @@
           renderer = null;
         }
         if (canvas && canvas.parentNode) canvas.remove();
-        h1.classList.remove("has-particle-title-pending", "has-particle-title");
+        element.classList.remove(
+          "has-particle-title-pending",
+          "has-particle-title"
+        );
       },
     };
-    activeTitles.set(h1, token);
+    activeTitles.set(element, token);
     pendingEnhances++;
-    h1.classList.add("has-particle-title-pending");
+    element.classList.add("has-particle-title-pending");
 
-    const fontOptions = {
-      ...GRID_OPTIONS,
-      sample: h1.textContent || "",
+    const gridOptions = {
+      perEm: config.gridPerEm,
+      emSize: EM_SIZE,
+      threshold: COVERAGE_THRESHOLD,
+      sample: element.textContent || "",
     };
 
     try {
-      let displayFont = null;
-      let digitalFont = null;
+      let loadedFonts = null;
       try {
-        [displayFont, digitalFont] = await Promise.all([
-          PF.extractParticleFont(DISPLAY_FONT, fontOptions),
-          PF.extractParticleFont(DIGITAL_FONT, fontOptions),
-        ]);
+        loadedFonts = await Promise.all(
+          config.fonts.map((spec) =>
+            PF.extractParticleFont(spec, gridOptions)
+          )
+        );
       } catch (error) {
-        displayFont = null;
-        digitalFont = null;
+        loadedFonts = null;
       }
 
-      if (token.cancelled || !h1.isConnected) {
+      if (token.cancelled || !element.isConnected) {
         releaseToken(token);
         return;
       }
-      if (!displayFont || !digitalFont) {
+      if (!loadedFonts || !loadedFonts[0]) {
         token.cleanup();
         releaseToken(token);
         return;
       }
 
-      const fonts = [displayFont, digitalFont];
-      let style = readTitleStyle(h1);
-      let runs = collectTitleRuns(h1);
-      let box = measureTitleBox(h1, style);
+      const fonts = [];
+      let initialIndex = 0;
+      for (let i = 0; i < loadedFonts.length; i++) {
+        if (!loadedFonts[i]) continue;
+        if (i === config.initialFont) initialIndex = fonts.length;
+        fonts.push(loadedFonts[i]);
+      }
+      if (!fonts.length) {
+        token.cleanup();
+        releaseToken(token);
+        return;
+      }
+      const masterFont = fonts[0];
+      if (initialIndex >= fonts.length) initialIndex = 0;
+
+      let content = prepareContent(element, config, masterFont);
 
       canvas = document.createElement("canvas");
       canvas.className = "particle-title-canvas";
       canvas.setAttribute("aria-hidden", "true");
-      h1.appendChild(canvas);
+      element.appendChild(canvas);
 
       renderer = createParticleTextRenderer(canvas, {
         fonts,
-        runs,
-        fontSize: style.fontSize,
-        letterSpacing: style.letterSpacing,
-        lineHeight: style.lineHeight,
-        align: style.align,
-        transform: style.transform,
-        maxWidth: box.width,
-        boxWidth: box.boxWidth,
-        boxHeight: box.boxHeight,
+        fontIndex: initialIndex,
+        runs: content.runs,
+        fontSize: content.style.fontSize,
+        letterSpacing: content.style.letterSpacing,
+        lineHeight: content.style.lineHeight,
+        align: content.style.align,
+        transform: content.style.transform,
+        maxWidth: content.box.width,
+        boxWidth: content.box.boxWidth,
+        boxHeight: content.box.boxHeight,
+        noWrap: Boolean(config.truncate),
         autoMorph: true,
       });
 
@@ -1113,12 +1296,12 @@
         return;
       }
 
-      h1.classList.remove("has-particle-title-pending");
-      h1.classList.add("has-particle-title");
+      element.classList.remove("has-particle-title-pending");
+      element.classList.add("has-particle-title");
 
       const sizeKey = () => {
-        const rect = h1.getBoundingClientRect();
-        const currentStyle = readTitleStyle(h1);
+        const rect = element.getBoundingClientRect();
+        const currentStyle = readTitleStyle(element);
         return [
           Math.round(rect.width * 100) / 100,
           Math.round(rect.height * 100) / 100,
@@ -1132,32 +1315,57 @@
       };
       let lastKey = sizeKey();
 
+      const applyLayout = () => {
+        if (token.cancelled || !element.isConnected || !renderer) return;
+        content = prepareContent(element, config, masterFont);
+        renderer.update({
+          runs: content.runs,
+          fontSize: content.style.fontSize,
+          letterSpacing: content.style.letterSpacing,
+          lineHeight: content.style.lineHeight,
+          align: content.style.align,
+          transform: content.style.transform,
+          maxWidth: content.box.width,
+          boxWidth: content.box.boxWidth,
+          boxHeight: content.box.boxHeight,
+          noWrap: Boolean(config.truncate),
+        });
+      };
+
       relayout = () => {
-        if (token.cancelled || !h1.isConnected) return;
+        if (token.cancelled || !element.isConnected) return;
         const key = sizeKey();
         if (key === lastKey) return;
         lastKey = key;
-        style = readTitleStyle(h1);
-        runs = collectTitleRuns(h1);
-        box = measureTitleBox(h1, style);
-        renderer.update({
-          runs,
-          fontSize: style.fontSize,
-          letterSpacing: style.letterSpacing,
-          lineHeight: style.lineHeight,
-          align: style.align,
-          transform: style.transform,
-          maxWidth: box.width,
-          boxWidth: box.boxWidth,
-          boxHeight: box.boxHeight,
-        });
+        applyLayout();
       };
 
       if (typeof ResizeObserver === "function") {
         resizeObserver = new ResizeObserver(relayout);
-        resizeObserver.observe(h1);
+        resizeObserver.observe(element);
       }
       window.addEventListener("resize", relayout, { passive: true });
+
+      if (config.observeText && typeof MutationObserver === "function") {
+        const observeTextMutations = () => {
+          mutationObserver.observe(element, {
+            childList: true,
+            characterData: true,
+            subtree: true,
+          });
+        };
+        mutationObserver = new MutationObserver(() => {
+          if (token.cancelled || !element.isConnected) return;
+          mutationObserver.disconnect();
+          if (canvas && canvas.parentNode !== element) {
+            element.appendChild(canvas);
+          }
+          lastKey = sizeKey();
+          applyLayout();
+          observeTextMutations();
+        });
+        observeTextMutations();
+      }
     } catch (error) {
       token.cleanup();
       releaseToken(token);
@@ -1173,21 +1381,23 @@
   };
 
   const initPageTitles = () => {
-    activeTitles.forEach((token, h1) => {
-      if (!h1.isConnected) cancelTitle(token);
+    activeTitles.forEach((token, element) => {
+      if (!element.isConnected) cancelTitle(token);
     });
     if (reducedMotion) {
       document.documentElement.classList.remove("particle-titles-loading");
       return;
     }
-    const headings = document.querySelectorAll(SELECTOR);
-    if (!headings.length) {
-      releaseLoadingClass();
-      return;
+    let found = 0;
+    for (let t = 0; t < TITLE_TARGETS.length; t++) {
+      const config = TITLE_TARGETS[t];
+      const targets = document.querySelectorAll(config.selector);
+      found += targets.length;
+      targets.forEach((element) => {
+        if (!activeTitles.has(element)) enhanceTitle(element, config);
+      });
     }
-    headings.forEach((h1) => {
-      if (!activeTitles.has(h1)) enhanceTitle(h1);
-    });
+    if (!found) releaseLoadingClass();
   };
 
   if (reducedMotionQuery) {
@@ -1211,6 +1421,6 @@
     createParticleTextRenderer,
     initPageTitles,
     destroyAllTitles,
-    fonts: { display: DISPLAY_FONT, digital: DIGITAL_FONT },
+    fonts: { display: OPEN_SANS, digital: PIXELIFY, fraktur: FRAKTUR },
   };
 })();
