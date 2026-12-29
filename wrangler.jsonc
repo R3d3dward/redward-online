@@ -1,0 +1,15 @@
+{
+  // Cloudflare Workers static-assets config.
+  // The Workers Builds project runs `npx wrangler deploy` from this directory.
+  // Point Wrangler at the repo root explicitly: auto-detection looks for
+  // index.html, and this site intentionally has none (/ redirects to /welcome
+  // in _redirects). Workers Builds overrides `name` with the connected
+  // Worker's name via WRANGLER_CI_OVERRIDE_NAME; the name here is for manual
+  // deploys.
+  "name": "redward-online",
+  "compatibility_date": "2026-12-28",
+  "assets": {
+    "directory": ".",
+    "not_found_handling": "404-page"
+  }
+}

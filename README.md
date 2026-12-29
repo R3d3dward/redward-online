@@ -1,6 +1,6 @@
 # redward.online
 
-Modernized, dependency-free static site for Elliot Martz, built for Cloudflare Pages.
+Modernized, dependency-free static site for Elliot Martz, deployed on Cloudflare Workers (static assets).
 
 The original Themefisher/Phantom-based version is preserved untouched at `phantom-main/phantom-main/redward-online` as a backup.
 
@@ -27,7 +27,9 @@ redward-online/
 │   ├── audio/<release>/      BRAINROT MP3s organized by release (61 tracks)
 │   └── docs/                 dark-ages-blind.pdf
 ├── tools/sync-music.py       Rebuilds js/music-data.js from MP3 ID3 tags
-├── _headers, _redirects      Cloudflare Pages security/cache headers + / → /welcome redirect
+├── _headers, _redirects      Cloudflare security/cache headers + / → /welcome redirect
+├── wrangler.jsonc            Workers static-assets config (asset dir, 404 handling)
+├── .assetsignore             Keeps repo-only files (README, docs, tools, .git) out of the upload
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -43,21 +45,23 @@ py -3 -m http.server 8000
 
 Then open <http://localhost:8000/welcome.html>. The music player and tracks work over `http://`; some browsers restrict audio/iframe behavior on `file://` URLs.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare (Workers static assets)
 
-### Git integration (recommended)
+This site is deployed as a Cloudflare Worker serving static assets through Workers Builds:
 
-1. Create a Git repository containing this folder. If this folder is the repository root, use `/` as the output directory; if the repo is `F:\Projects\Web`, set the **root directory** to `redward-online` and the **output directory** to `/`.
-2. In the Cloudflare dashboard: **Workers & Pages → Create → Pages → Connect to Git**, pick the repo.
-3. Framework preset: **None**. Build command: leave blank. Output directory: `/` (or `.`).
-4. Deploy. Every push to the production branch redeploys automatically.
-5. Under the project's **Custom domains**, add `redward.online` and `www.redward.online`. See the troubleshooting section below if you get a DNS-record error.
+- **Build command:** none
+- **Deploy command:** `npx wrangler deploy`
+- **Root directory:** repo root (where `wrangler.jsonc` lives)
 
-You can also upload directly without Git:
+`wrangler.jsonc` sets `assets.directory` to the repo root — Wrangler's automatic detection expects an `index.html`, which this site intentionally does not have (`/` redirects to `/welcome` via `_redirects`) — and serves `404.html` for missing paths. `_headers` and `_redirects` sit in the assets root and are supported natively by Workers static assets. `.assetsignore` keeps repo-only files (`.git`, README, `docs/`, `tools/`, config) from being uploaded. Every push to `main` redeploys automatically; Workers Builds overrides the Worker name via `WRANGLER_CI_OVERRIDE_NAME`.
+
+To preview which files will be uploaded without deploying:
 
 ```sh
-npx wrangler pages deploy .
+npx wrangler deploy --dry-run
 ```
+
+Custom domain: **Settings → Domains & Routes → Add → Custom domain** should list `redward.online` (and `www.redward.online` if desired). See the troubleshooting section below if you get a DNS-record error.
 
 ### Custom domain error: "already has externally managed DNS records"
 

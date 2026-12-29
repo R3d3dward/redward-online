@@ -1,0 +1,10 @@
+# Repo-only files that should not be uploaded as public static assets
+# (same format as .gitignore; read by Wrangler from the assets root).
+.git
+.gitignore
+.assetsignore
+.wrangler
+wrangler.jsonc
+README.md
+/docs/
+/tools/
