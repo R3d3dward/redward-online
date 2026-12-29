@@ -23,7 +23,13 @@
       var root = document.documentElement;
       root.classList.add("has-particles");
       window.setTimeout(function () {
-        if (!root.classList.contains("particles-ready")) root.classList.remove("has-particles");
+        if (root.classList.contains("particles-ready")) return;
+        root.classList.remove("has-particles");
+        var pending = document.querySelectorAll("img[data-particle-image]");
+        for (var i = 0; i < pending.length; i++) {
+          var src = pending[i].getAttribute("data-particle-src") || pending[i].getAttribute("data-particle-srcs");
+          if (src) pending[i].setAttribute("src", src.split(",")[0].replace(/^\s+|\s+$/g, ""));
+        }
       }, 4000);
       try {
         var saved = localStorage.getItem("redward-theme");
@@ -31,7 +37,8 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=20261228-19">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-21">
+  <noscript><style>img[data-particle-image]{display:none}</style></noscript>
 </head>
 <body class="page-about">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -68,7 +75,8 @@
       <div class="about-grid">
         <aside class="profile-card panel">
           <figure class="author-thumb">
-            <img src="assets/images/author-1.webp" alt="Portrait of Elliot Martz" loading="lazy" data-particle-image data-particle-srcs="assets/images/author-1.webp, assets/images/author-2.webp, assets/images/author-3.webp, assets/images/author-4.webp, assets/images/author-5.webp, assets/images/author-6.webp">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Portrait of Elliot Martz" width="840" height="1120" data-particle-image data-particle-src="assets/images/author-1.webp" data-particle-srcs="assets/images/author-1.webp, assets/images/author-2.webp, assets/images/author-3.webp, assets/images/author-4.webp, assets/images/author-5.webp, assets/images/author-6.webp">
+            <noscript><img src="assets/images/author-1.webp" alt="Portrait of Elliot Martz" width="840" height="1120"></noscript>
           </figure>
           <dl class="facts">
             <dt>Date of birth</dt>
@@ -123,9 +131,9 @@
     </div>
   </footer>
 
-  <script src="js/music-data.js?v=20261228-19" defer></script>
-  <script src="js/music.js?v=20261228-19" defer></script>
-  <script src="js/particle-images.js?v=20261228-19" defer></script>
-  <script src="js/main.js?v=20261228-19" defer></script>
+  <script src="js/music-data.js?v=20261228-21" defer></script>
+  <script src="js/music.js?v=20261228-21" defer></script>
+  <script src="js/particle-images.js?v=20261228-21" defer></script>
+  <script src="js/main.js?v=20261228-21" defer></script>
 </body>
 </html>

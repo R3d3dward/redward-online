@@ -114,30 +114,6 @@
       : null;
   let reducedMotion = Boolean(reducedMotionQuery && reducedMotionQuery.matches);
 
-  const getBackgroundColor = (canvas) => {
-    try {
-      const value = window.getComputedStyle(canvas).backgroundColor || "";
-      const match = value.match(/rgba?\(([^)]+)\)/);
-      if (match) {
-        const parts = match[1].split(",").map((part) => parseFloat(part));
-        if (parts.length >= 3 && (parts.length < 4 || parts[3] > 0.01)) {
-          return (
-            "rgb(" +
-            Math.round(parts[0]) +
-            ", " +
-            Math.round(parts[1]) +
-            ", " +
-            Math.round(parts[2]) +
-            ")"
-          );
-        }
-      }
-    } catch (error) {
-      /* Fall through to the theme default. */
-    }
-    return isDark() ? "rgb(18, 25, 36)" : "rgb(255, 255, 255)";
-  };
-
   const sampleImage = (image, cols, rows) => {
     const naturalWidth = image.naturalWidth || image.width;
     const naturalHeight = image.naturalHeight || image.height;
@@ -405,7 +381,7 @@
     record.dark = dark;
     record.count = count;
     record.pitch = basePitch;
-    record.bgFill = dark ? getBackgroundColor(canvas) : null;
+    canvas.dataset.particleCutout = sample.cutout ? "true" : "false";
     record.dotSize = dotSize;
     record.alphaBase = alphaBase;
     record.rise = rise;
@@ -589,12 +565,13 @@
 
     if (!dark || target !== record.layerContext) return;
 
-    // Compose: opaque background + crisp coral dots.
+    // Compose onto a transparent canvas: crisp coral dots + additive bloom.
+    // Transparent cutouts float over the page, and opaque photos lose their
+    // rectangular frame.
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = 1;
     context.globalCompositeOperation = "source-over";
-    context.fillStyle = record.bgFill;
-    context.fillRect(0, 0, width, height);
+    context.clearRect(0, 0, width, height);
     context.drawImage(record.layer, 0, 0);
 
     // Bloom: quarter-res copy blended back with "lighter"; brightness drives it.
@@ -729,33 +706,43 @@
   const enhanceImage = (image) => {
     if (!image || image.dataset.particleState) return;
     image.dataset.particleState = "pending";
-    // Particle rendering needs the pixels up front; portraits are tiny, so
-    // load eagerly instead of waiting for a lazy intersection callback.
-    if (image.loading === "lazy") image.loading = "eager";
 
-    // Optional random portrait selection (e.g. the about page portrait):
-    // data-particle-srcs is a comma-separated list of candidate images.
+    // The real bitmap is never attached to the DOM, so the browser cannot
+    // paint it: it is loaded off-DOM purely to sample the halftone canvas.
+    // data-particle-src gives one source; data-particle-srcs picks at random.
+    const listedSource = (image.dataset.particleSrc || "").trim();
     const randomSources = (image.dataset.particleSrcs || "")
       .split(",")
       .map((value) => value.trim())
       .filter(Boolean);
+    const currentSrc = image.getAttribute("src") || "";
+    let source = listedSource;
     if (randomSources.length > 1) {
-      image.src = randomSources[Math.floor(Math.random() * randomSources.length)];
+      source = randomSources[Math.floor(Math.random() * randomSources.length)];
+    } else if (!source && randomSources.length === 1) {
+      source = randomSources[0];
     }
+    if (!source && currentSrc && currentSrc.indexOf("data:") !== 0) source = currentSrc;
+    if (!source) {
+      delete image.dataset.particleState;
+      return;
+    }
+    const hasExplicitSource = Boolean(listedSource || randomSources.length);
+
+    const loader = new Image();
+    loader.decoding = "async";
 
     const build = () => {
       delete image.dataset.particleState;
-      if (!image.isConnected || !image.naturalWidth) return;
+      if (!image.isConnected || !loader.naturalWidth) return;
 
       const rect = image.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) return;
 
       const canvas = document.createElement("canvas");
       canvas.className = (image.className ? image.className + " " : "") + "particle-image";
-      canvas.style.aspectRatio = image.naturalWidth + " / " + image.naturalHeight;
-      if (randomSources.length > 1) {
-        canvas.dataset.particleSource = image.getAttribute("src") || image.src;
-      }
+      canvas.style.aspectRatio = loader.naturalWidth + " / " + loader.naturalHeight;
+      if (hasExplicitSource) canvas.dataset.particleSource = source;
       const alt = image.getAttribute("alt") || "";
       if (alt) {
         canvas.setAttribute("role", "img");
@@ -766,7 +753,7 @@
 
       const record = {
         canvas,
-        image,
+        image: loader,
         sample: null,
         context: null,
         layer: null,
@@ -783,7 +770,6 @@
         bufferHeight: 0,
         visible: false,
         dark: false,
-        bgFill: null,
       };
 
       image.replaceWith(canvas);
@@ -793,8 +779,9 @@
       if (!layoutRecord(record)) {
         instances.delete(record);
         delete canvas.__particleRecord;
-        image.removeAttribute("data-particle-image");
         if (canvas.isConnected) canvas.replaceWith(image);
+        image.removeAttribute("data-particle-image");
+        image.src = source;
         return;
       }
 
@@ -810,24 +797,20 @@
       ensureLoop();
     };
 
-    if (image.complete && image.naturalWidth > 0) {
+    loader.addEventListener(
+      "error",
+      () => {
+        delete image.dataset.particleState;
+        image.removeAttribute("data-particle-image");
+        image.src = source;
+      },
+      { once: true }
+    );
+    loader.src = source;
+    if (loader.complete && loader.naturalWidth > 0) {
       build();
     } else {
-      image.addEventListener(
-        "load",
-        () => {
-          build();
-        },
-        { once: true }
-      );
-      image.addEventListener(
-        "error",
-        () => {
-          delete image.dataset.particleState;
-          image.removeAttribute("data-particle-image");
-        },
-        { once: true }
-      );
+      loader.addEventListener("load", build, { once: true });
     }
   };
 

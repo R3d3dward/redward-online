@@ -77,8 +77,15 @@ html.has-particles img[data-particle-image] {
 }
 
 .particle-image {
-  background: var(--surface);
+  background: transparent;
   animation: particle-image-in 0.35s ease both;
+}
+
+/* Opaque photos (no alpha) get feathered edges so the dot field floats
+   instead of ending in a hard rectangle. Transparent cutouts skip this. */
+.particle-image[data-particle-cutout="false"] {
+  -webkit-mask-image: radial-gradient(ellipse 74% 74% at 50% 46%, #000 52%, transparent 100%);
+  mask-image: radial-gradient(ellipse 74% 74% at 50% 46%, #000 52%, transparent 100%);
 }
 
 @keyframes particle-image-in {
@@ -323,6 +330,9 @@ strong {
 .site-main {
   flex: 1;
   padding-block: clamp(44px, 6.5vw, 80px) clamp(52px, 7vw, 88px);
+  /* Decorative heading ghosts can be wider than the heading; clip them at the
+     viewport edge so they never widen the layout on narrow screens. */
+  overflow-x: clip;
 }
 
 .page-heading {
@@ -353,7 +363,7 @@ strong {
   max-width: 1400px;
   transform: translate(-50%, -50%);
   color: rgba(30, 37, 48, 0.055);
-  font-size: clamp(4.2rem, 14vw, 10rem);
+  font-size: clamp(2rem, 13vw, 10rem);
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: 1;
@@ -569,24 +579,34 @@ strong {
 
 .welcome-photo {
   position: relative;
+  isolation: isolate;
+  width: 100%;
 }
 
 .welcome-photo::before {
   content: "";
   position: absolute;
-  inset: 16px -14px -14px 16px;
+  inset: 8% -6% 0 6%;
   z-index: -1;
-  border-radius: var(--radius);
-  background: var(--accent-soft);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--accent-soft), transparent 72%);
+  pointer-events: none;
 }
 
 .welcome-photo img,
 .welcome-photo .particle-image {
   width: 100%;
   height: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
+  aspect-ratio: 687 / 731;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.welcome-photo .particle-image {
+  transform: scale(1.1);
+  transform-origin: 50% 54%;
 }
 
 .welcome-copy p {
@@ -609,7 +629,11 @@ strong {
   }
 
   .welcome-photo::before {
-    inset: 12px -10px -10px 12px;
+    inset: 8% 4% 0 4%;
+  }
+
+  .welcome-photo .particle-image {
+    transform: none;
   }
 }
 
@@ -625,20 +649,33 @@ strong {
 }
 
 .profile-card {
+  position: relative;
   padding: clamp(18px, 2.5vw, 26px);
 }
 
 .profile-card .author-thumb {
-  margin-bottom: 22px;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line);
+  position: relative;
+  z-index: 1;
+  margin:
+    calc(clamp(18px, 2.5vw, 26px) * -1 - 10px)
+    calc(clamp(18px, 2.5vw, 26px) * -1 - 10px)
+    14px;
 }
 
 .profile-card .author-thumb img,
 .profile-card .author-thumb .particle-image {
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 4;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.profile-card .author-thumb .particle-image {
+  transform: scale(1.05);
+  transform-origin: 50% 42%;
 }
 
 .facts {
@@ -718,6 +755,10 @@ strong {
     max-width: 520px;
     width: 100%;
     margin-inline: auto;
+  }
+
+  .profile-card .author-thumb .particle-image {
+    transform: none;
   }
 }
 
@@ -1376,8 +1417,11 @@ a.work-card:hover .work-media img {
   width: 52px;
   height: 60px;
   object-fit: cover;
-  background: var(--surface-2);
-  clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+  background: transparent;
+}
+
+.testimonial-avatar.particle-image {
+  object-fit: initial;
 }
 
 .testimonial-head h2 {

@@ -23,7 +23,13 @@
       var root = document.documentElement;
       root.classList.add("has-particles");
       window.setTimeout(function () {
-        if (!root.classList.contains("particles-ready")) root.classList.remove("has-particles");
+        if (root.classList.contains("particles-ready")) return;
+        root.classList.remove("has-particles");
+        var pending = document.querySelectorAll("img[data-particle-image]");
+        for (var i = 0; i < pending.length; i++) {
+          var src = pending[i].getAttribute("data-particle-src") || pending[i].getAttribute("data-particle-srcs");
+          if (src) pending[i].setAttribute("src", src.split(",")[0].replace(/^\s+|\s+$/g, ""));
+        }
       }, 4000);
       try {
         var saved = localStorage.getItem("redward-theme");
@@ -31,7 +37,8 @@
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=20261228-19">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-21">
+  <noscript><style>img[data-particle-image]{display:none}</style></noscript>
 </head>
 <body class="page-welcome">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -67,7 +74,8 @@
 
       <div class="welcome-grid">
         <figure class="welcome-photo">
-          <img src="assets/images/welcomeportrait.webp" alt="Elliot Martz wearing sunglasses and a towel on his head, with a large iguana perched on his shoulder" width="687" height="731" data-particle-image>
+          <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Elliot Martz wearing sunglasses and a towel on his head, with a large iguana perched on his shoulder" width="687" height="731" data-particle-image data-particle-src="assets/images/welcomeportrait.webp">
+          <noscript><img src="assets/images/welcomeportrait.webp" alt="Elliot Martz wearing sunglasses and a towel on his head, with a large iguana perched on his shoulder" width="687" height="731"></noscript>
         </figure>
 
         <div class="welcome-copy content-copy">
@@ -87,9 +95,9 @@
     </div>
   </footer>
 
-  <script src="js/music-data.js?v=20261228-19" defer></script>
-  <script src="js/music.js?v=20261228-19" defer></script>
-  <script src="js/particle-images.js?v=20261228-19" defer></script>
-  <script src="js/main.js?v=20261228-19" defer></script>
+  <script src="js/music-data.js?v=20261228-21" defer></script>
+  <script src="js/music.js?v=20261228-21" defer></script>
+  <script src="js/particle-images.js?v=20261228-21" defer></script>
+  <script src="js/main.js?v=20261228-21" defer></script>
 </body>
 </html>
