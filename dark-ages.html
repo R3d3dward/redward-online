@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -22,12 +22,11 @@
     (function () {
       try {
         var saved = localStorage.getItem("redward-theme");
-        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        if (dark) document.documentElement.setAttribute("data-theme", "dark");
+        if (saved === "light") document.documentElement.removeAttribute("data-theme");
       } catch (error) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=20261228-13">
+  <link rel="stylesheet" href="css/styles.css?v=20261228-14">
 </head>
 <body class="page-project">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -156,8 +155,8 @@
     </div>
   </footer>
 
-  <script src="js/music-data.js?v=20261228-13" defer></script>
-  <script src="js/music.js?v=20261228-13" defer></script>
-  <script src="js/main.js?v=20261228-13" defer></script>
+  <script src="js/music-data.js?v=20261228-14" defer></script>
+  <script src="js/music.js?v=20261228-14" defer></script>
+  <script src="js/main.js?v=20261228-14" defer></script>
 </body>
 </html>

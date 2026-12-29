@@ -547,8 +547,8 @@
   const RISE_SPEED = 0.42; // pixels per 60fps frame, constant per particle
   const MIN_RISE = 10; // pixels climbed by the quietest bins
   const MAX_RISE = 126; // pixels climbed by full-energy bins
-  const BASE_EMIT = 2; // mirrored pairs per second per cell at silence
-  const ENERGY_EMIT = 30; // extra mirrored pairs per second per cell at full energy
+  const BASE_EMIT = 0; // mirrored pairs per second per cell at silence
+  const ENERGY_EMIT = 50; // extra mirrored pairs per second per cell at full energy
   const PARTICLE_BRIGHTNESS = 0.8; // global alpha multiplier
   const COLUMN_COUNT = 64;
   const DOT_SIZE = 2;
