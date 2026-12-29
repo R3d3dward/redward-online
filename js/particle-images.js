@@ -71,11 +71,11 @@
   // dot field dissolves instead of ending in a hard rectangular cut.
   // BORDER_FEATHER is the band width as a fraction of the image dimension;
   // BORDER_TOUCH_RATIO is the border coverage that counts as touching.
-  const BORDER_FEATHER = 0.085;
+  const BORDER_FEATHER = 0.11;
   const BORDER_TOUCH_RATIO = 0.03;
 
   const BLOOM_SCALE = 0.25;
-  const BLOOM_ALPHA = 0.42;
+  const BLOOM_ALPHA = 0.5;
   const SMALL_CANVAS_WIDTH = 200; // avatars use a tighter, subtler bloom
   const SMALL_BLOOM_SCALE = 0.5;
   const SMALL_BLOOM_ALPHA = 0.36;
@@ -141,18 +141,21 @@
     const naturalHeight = image.naturalHeight || image.height;
     if (!naturalWidth || !naturalHeight) return null;
 
-    // Cover-crop the source to the canvas aspect (matches object-fit: cover).
+    // Fit the whole source into the canvas ("contain"), top-anchored: wider
+    // crops keep their full width and sit at the top of the frame with
+    // transparent space below, so sources with different aspect ratios share
+    // one consistent frame without cropping or stretching.
+    const sourceAspect = naturalWidth / naturalHeight;
     const targetAspect = cols / rows;
-    let sourceX = 0;
-    let sourceY = 0;
-    let sourceWidth = naturalWidth;
-    let sourceHeight = naturalHeight;
-    if (naturalWidth / naturalHeight > targetAspect) {
-      sourceWidth = naturalHeight * targetAspect;
-      sourceX = (naturalWidth - sourceWidth) / 2;
-    } else {
-      sourceHeight = naturalWidth / targetAspect;
-      sourceY = (naturalHeight - sourceHeight) / 2;
+    let innerLeft = 0;
+    let innerTop = 0;
+    let innerWidth = cols;
+    let innerHeight = rows;
+    if (sourceAspect > targetAspect) {
+      innerHeight = Math.max(1, Math.round(cols / sourceAspect));
+    } else if (sourceAspect < targetAspect) {
+      innerWidth = Math.max(1, Math.round(rows * sourceAspect));
+      innerLeft = Math.round((cols - innerWidth) / 2);
     }
 
     const sampler = document.createElement("canvas");
@@ -164,14 +167,14 @@
     samplerContext.imageSmoothingQuality = "high";
     samplerContext.drawImage(
       image,
-      sourceX,
-      sourceY,
-      sourceWidth,
-      sourceHeight,
       0,
       0,
-      cols,
-      rows
+      naturalWidth,
+      naturalHeight,
+      innerLeft,
+      innerTop,
+      innerWidth,
+      innerHeight
     );
 
     let pixels;
@@ -185,16 +188,24 @@
     const count = cols * rows;
     const luminance = new Float32Array(count);
     const alpha = new Float32Array(count);
-    let transparentCount = 0;
     for (let i = 0; i < count; i++) {
       const r = pixels[i * 4] / 255;
       const g = pixels[i * 4 + 1] / 255;
       const b = pixels[i * 4 + 2] / 255;
       luminance[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       alpha[i] = pixels[i * 4 + 3] / 255;
-      if (alpha[i] < TRANSPARENT_CUTOFF) transparentCount += 1;
     }
-    const cutout = transparentCount / count > CUTOUT_THRESHOLD;
+    const innerRight = innerLeft + innerWidth;
+    const innerBottom = innerTop + innerHeight;
+    const innerCount = innerWidth * innerHeight;
+    let transparentCount = 0;
+    for (let row = innerTop; row < innerBottom; row++) {
+      const base = row * cols;
+      for (let col = innerLeft; col < innerRight; col++) {
+        if (alpha[base + col] < TRANSPARENT_CUTOFF) transparentCount += 1;
+      }
+    }
+    const cutout = transparentCount / innerCount > CUTOUT_THRESHOLD;
 
     // Auto-levels: stretch the photo's own luminance range so flat or
     // low-contrast portraits make full use of the dot scale. Ignore
@@ -223,12 +234,12 @@
     let centerCount = 0;
     let borderSum = 0;
     let borderCount = 0;
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
+    for (let row = innerTop; row < innerBottom; row++) {
+      for (let col = innerLeft; col < innerRight; col++) {
         const index = row * cols + col;
         if (alpha[index] <= 0.5) continue;
-        const xRatio = (col + 0.5) / cols;
-        const yRatio = (row + 0.5) / rows;
+        const xRatio = (col - innerLeft + 0.5) / innerWidth;
+        const yRatio = (row - innerTop + 0.5) / innerHeight;
         if (xRatio > 0.3 && xRatio < 0.7 && yRatio > 0.3 && yRatio < 0.7) {
           centerSum += luminance[index];
           centerCount += 1;
@@ -299,43 +310,54 @@
       }
     }
 
-    // Feather cutout edges that touch the image border (e.g. a portrait
-    // cropped at the bottom/right) so the particle field dissolves instead of
-    // ending in a hard rectangle. Returned as a separate per-cell fade applied
-    // after the soft-alpha edge curve, so it reaches zero linearly at the
-    // border. Untouched sides keep their organic silhouette edge.
-    let edgeFade = null;
+    // Feather the edges of the placed image so the particle field dissolves
+    // instead of ending in a hard cut. Opaque photos fade on all four sides.
+    // Cutouts fade only the sides where their subject actually runs into the
+    // source border (e.g. a portrait cropped at the bottom/right); untouched
+    // sides keep their organic silhouette edge. Returned as a separate
+    // per-cell fade applied after the soft-alpha edge curve, so it reaches
+    // zero linearly at the edge.
+    let touchTop;
+    let touchRight;
+    let touchBottom;
+    let touchLeft;
     if (cutout) {
       let topHits = 0;
       let rightHits = 0;
       let bottomHits = 0;
       let leftHits = 0;
-      for (let col = 0; col < cols; col++) {
-        if (alpha[col] > 0.5) topHits += 1;
-        if (alpha[(rows - 1) * cols + col] > 0.5) bottomHits += 1;
+      for (let col = innerLeft; col < innerRight; col++) {
+        if (alpha[innerTop * cols + col] > 0.5) topHits += 1;
+        if (alpha[(innerBottom - 1) * cols + col] > 0.5) bottomHits += 1;
       }
-      for (let row = 0; row < rows; row++) {
-        if (alpha[row * cols] > 0.5) leftHits += 1;
-        if (alpha[row * cols + cols - 1] > 0.5) rightHits += 1;
+      for (let row = innerTop; row < innerBottom; row++) {
+        if (alpha[row * cols + innerLeft] > 0.5) leftHits += 1;
+        if (alpha[row * cols + innerRight - 1] > 0.5) rightHits += 1;
       }
-      const touchTop = topHits / cols > BORDER_TOUCH_RATIO;
-      const touchRight = rightHits / rows > BORDER_TOUCH_RATIO;
-      const touchBottom = bottomHits / cols > BORDER_TOUCH_RATIO;
-      const touchLeft = leftHits / rows > BORDER_TOUCH_RATIO;
-      if (touchTop || touchRight || touchBottom || touchLeft) {
-        edgeFade = new Float32Array(count);
-        for (let row = 0; row < rows; row++) {
-          const yRatio = (row + 0.5) / rows;
-          const fadeY =
-            (touchTop ? smoothstep01(yRatio / BORDER_FEATHER) : 1) *
-            (touchBottom ? smoothstep01((1 - yRatio) / BORDER_FEATHER) : 1);
-          for (let col = 0; col < cols; col++) {
-            const xRatio = (col + 0.5) / cols;
-            const fadeX =
-              (touchLeft ? smoothstep01(xRatio / BORDER_FEATHER) : 1) *
-              (touchRight ? smoothstep01((1 - xRatio) / BORDER_FEATHER) : 1);
-            edgeFade[row * cols + col] = fadeX * fadeY;
-          }
+      touchTop = topHits / innerWidth > BORDER_TOUCH_RATIO;
+      touchRight = rightHits / innerHeight > BORDER_TOUCH_RATIO;
+      touchBottom = bottomHits / innerWidth > BORDER_TOUCH_RATIO;
+      touchLeft = leftHits / innerHeight > BORDER_TOUCH_RATIO;
+    } else {
+      touchTop = true;
+      touchRight = true;
+      touchBottom = true;
+      touchLeft = true;
+    }
+    let edgeFade = null;
+    if (touchTop || touchRight || touchBottom || touchLeft) {
+      edgeFade = new Float32Array(count);
+      for (let row = innerTop; row < innerBottom; row++) {
+        const yRatio = (row - innerTop + 0.5) / innerHeight;
+        const fadeY =
+          (touchTop ? smoothstep01(yRatio / BORDER_FEATHER) : 1) *
+          (touchBottom ? smoothstep01((1 - yRatio) / BORDER_FEATHER) : 1);
+        for (let col = innerLeft; col < innerRight; col++) {
+          const xRatio = (col - innerLeft + 0.5) / innerWidth;
+          const fadeX =
+            (touchLeft ? smoothstep01(xRatio / BORDER_FEATHER) : 1) *
+            (touchRight ? smoothstep01((1 - xRatio) / BORDER_FEATHER) : 1);
+          edgeFade[row * cols + col] = fadeX * fadeY;
         }
       }
     }
@@ -805,7 +827,7 @@
 
       const canvas = document.createElement("canvas");
       canvas.className = (image.className ? image.className + " " : "") + "particle-image";
-      canvas.style.aspectRatio = loader.naturalWidth + " / " + loader.naturalHeight;
+      canvas.style.aspectRatio = rect.width + " / " + rect.height;
       if (hasExplicitSource) canvas.dataset.particleSource = source;
       const alt = image.getAttribute("alt") || "";
       if (alt) {

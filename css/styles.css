@@ -81,13 +81,6 @@ html.has-particles img[data-particle-image] {
   animation: particle-image-in 0.35s ease both;
 }
 
-/* Opaque photos (no alpha) get feathered edges so the dot field floats
-   instead of ending in a hard rectangle. Transparent cutouts skip this. */
-.particle-image[data-particle-cutout="false"] {
-  -webkit-mask-image: radial-gradient(ellipse 74% 74% at 50% 46%, #000 52%, transparent 100%);
-  mask-image: radial-gradient(ellipse 74% 74% at 50% 46%, #000 52%, transparent 100%);
-}
-
 @keyframes particle-image-in {
   from {
     opacity: 0;
@@ -666,6 +659,9 @@ strong {
 .profile-card .author-thumb .particle-image {
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 4;
+  object-fit: contain;
+  object-position: 50% 0%;
   border: 0;
   border-radius: 0;
   background: transparent;
