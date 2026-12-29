@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POCKETS // Extraction Console</title>
+  <meta name="description" content="Restricted node. Recover the packets.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070709">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ff817a'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/extract.css">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="crt" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">POCKETS<span class="brand-dim">//</span>EXTRACT</span>
+      </div>
+      <p class="node-status" aria-label="Node status: link stable">
+        <span class="pulse" aria-hidden="true"></span>
+        NODE 07 <span class="sep">/</span> LINK STABLE
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">UNLISTED NODE // INTERNAL USE ONLY</p>
+      <h1>DATA <span class="accent">EXTRACTION</span></h1>
+      <p class="hero-copy">Eight packets are quarantined in <strong>BUFFER A</strong>. Move all of them into the <strong>VAULT</strong> in BUFFER B. The network link only trusts signed traffic: every transfer needs at least one <span class="key-word">AUTHKEY</span> holder on board, carries <strong>two packets at most</strong>, and anything unsigned gets sniffed. Whatever stays behind has to be able to survive itself.</p>
+    </section>
+
+    <section class="hud" aria-label="Session status">
+      <div class="hud-cell">
+        <span class="hud-label">TRANSFERS</span>
+        <span class="hud-value" data-moves>00</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">EXTRACTED</span>
+        <span class="hud-value" data-progress>0 / 8</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">LINK</span>
+        <span class="hud-value hud-value--accent" data-link-status>BUFFER A</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">QUEUE</span>
+        <span class="hud-value"><span data-capacity>0</span> / 2</span>
+      </div>
+    </section>
+
+    <section class="board" aria-label="Packet buffers and network link">
+      <section class="buffer buffer--source is-linked" data-buffer="source" aria-labelledby="buffer-source-title">
+        <header class="buffer-head">
+          <h2 id="buffer-source-title"><span class="buffer-tag" aria-hidden="true">A</span>QUARANTINE</h2>
+          <span class="buffer-count" data-count="source">8</span>
+        </header>
+        <ul class="packets" data-packets="source" role="list"></ul>
+      </section>
+
+      <section class="bridge" data-bridge data-link="source" aria-label="Network link">
+        <div class="bridge-core">
+          <p class="bridge-label">NETWORK LINK</p>
+          <div class="bridge-queue" data-queue role="list" aria-label="Transfer queue"></div>
+          <p class="bridge-hint" data-queue-hint>Click packets in the linked buffer to load them.</p>
+          <button class="transfer-btn" type="button" data-transfer disabled>
+            <span class="transfer-arrow" data-transfer-arrow aria-hidden="true">&#8594;</span>
+            <span data-transfer-label>INITIATE TRANSFER</span>
+          </button>
+          <p class="bridge-auth"><span class="auth-dot" aria-hidden="true"></span>AUTHKEY REQUIRED / MAX 2 PACKETS</p>
+        </div>
+      </section>
+
+      <section class="buffer buffer--dest" data-buffer="dest" aria-labelledby="buffer-dest-title">
+        <header class="buffer-head">
+          <h2 id="buffer-dest-title"><span class="buffer-tag" aria-hidden="true">B</span>VAULT</h2>
+          <span class="buffer-count" data-count="dest">0</span>
+        </header>
+        <ul class="packets" data-packets="dest" role="list"></ul>
+      </section>
+    </section>
+
+    <section class="win-panel" data-win hidden>
+      <p class="win-eyebrow">VAULT SEALED // 8 OF 8 PACKETS</p>
+      <h2 class="win-title" data-win-title tabindex="-1">EXTRACTION <span class="accent">COMPLETE</span></h2>
+      <p class="win-copy" data-win-copy>Every packet crossed the link intact. The vault is sealed. Mister Pockets thanks you for your cooperation.</p>
+      <p class="win-stats" data-win-stats></p>
+      <pre class="win-fragment" data-win-fragment>&gt; recovered fragment [SYNDICATE_PAYLOAD_B]:
+"the kid isn't in the data. check the other subdomains."</pre>
+      <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+    </section>
+
+    <section class="console">
+      <div class="panel log-panel">
+        <header class="panel-head">
+          <h2>INTERCEPT LOG</h2>
+          <span class="panel-meta" data-session-label>SESSION 07</span>
+        </header>
+        <ol class="log" data-log role="log" aria-live="polite" aria-relevant="additions"></ol>
+      </div>
+
+      <div class="panel manifest-panel">
+        <header class="panel-head">
+          <h2>PACKET MANIFEST</h2>
+          <button class="text-btn" type="button" data-reset>PURGE / RESET</button>
+        </header>
+        <ul class="manifest" data-manifest role="list"></ul>
+      </div>
+    </section>
+
+    <noscript>
+      <p class="noscript-note">This console requires JavaScript. The link is closed without it.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>POCKETS // EXTRACT <span class="sep">/</span> internal build 0.7.3 <span class="sep">/</span> nothing here is real, probably</p>
+      <a class="back-link" href="https://redward.online/services.html">&larr; back to the surface</title></h1></a>
+    </div>
+  </footer>
+
+  <script src="js/particles.js" defer></script>
+ </strong></strong> <script src="js/extract.js" defer></script>
+</body>
+</html>
+</strong></span></span></span></span></p></span></p></span></h2></button></p>

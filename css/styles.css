@@ -751,6 +751,12 @@ html.particle-titles-loading .player-bar .player-track,
   text-transform: uppercase;
 }
 
+/* Hidden ARG link: sits inside a service heading, styled as plain text. */
+.secret-link {
+  color: inherit;
+  text-decoration: none;
+}
+
 .service-card p {
   color: var(--muted);
   font-size: 0.92rem;
