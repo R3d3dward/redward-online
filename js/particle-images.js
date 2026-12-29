@@ -57,6 +57,10 @@
   const TRANSPARENT_CUTOFF = 0.08;
   const EDGE_ALPHA_POWER = 0.6;
   const BACKLIT_THRESHOLD = 0.16;
+  // Cutout photos (lots of transparent background) need a dark-mode shadow
+  // lift; otherwise dark clothing barely emits any dots against the page.
+  const CUTOUT_THRESHOLD = 0.15;
+  const CUTOUT_SHADOW_FLOOR = 0.32;
 
   const BLOOM_SCALE = 0.25;
   const BLOOM_ALPHA = 0.42;
@@ -183,13 +187,16 @@
     const count = cols * rows;
     const luminance = new Float32Array(count);
     const alpha = new Float32Array(count);
+    let transparentCount = 0;
     for (let i = 0; i < count; i++) {
       const r = pixels[i * 4] / 255;
       const g = pixels[i * 4 + 1] / 255;
       const b = pixels[i * 4 + 2] / 255;
       luminance[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       alpha[i] = pixels[i * 4 + 3] / 255;
+      if (alpha[i] < TRANSPARENT_CUTOFF) transparentCount += 1;
     }
+    const cutout = transparentCount / count > CUTOUT_THRESHOLD;
 
     // Auto-levels: stretch the photo's own luminance range so flat or
     // low-contrast portraits make full use of the dot scale. Ignore
@@ -294,7 +301,7 @@
       }
     }
 
-    return { tone, alpha, preferInk };
+    return { tone, alpha, preferInk, cutout };
   };
 
   // Build all per-dot arrays for the current theme and canvas size.
@@ -337,6 +344,7 @@
     const wobbleCos = new Float32Array(count);
 
     const { tone, alpha } = sample;
+    const liftCutout = dark && sample.cutout;
 
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
@@ -346,8 +354,12 @@
 
         const sourceTone = tone[index];
         // Dark mode: bright areas glow (or the subject glows for backlit
-        // photos). Light mode: dark areas print as ink.
-        const mapped = dark && !darkInk ? sourceTone : 1 - sourceTone;
+        // photos). Light mode: dark areas print as ink. Cutout photos lift
+        // their shadows in dark mode so the whole subject glows.
+        const baseMapped = dark && !darkInk ? sourceTone : 1 - sourceTone;
+        const mapped = liftCutout
+          ? CUTOUT_SHADOW_FLOOR + (1 - CUTOUT_SHADOW_FLOOR) * baseMapped
+          : baseMapped;
         const intensity = Math.pow(mapped, gamma);
         if (intensity < 0.012) continue;
 
@@ -721,6 +733,16 @@
     // load eagerly instead of waiting for a lazy intersection callback.
     if (image.loading === "lazy") image.loading = "eager";
 
+    // Optional random portrait selection (e.g. the about page portrait):
+    // data-particle-srcs is a comma-separated list of candidate images.
+    const randomSources = (image.dataset.particleSrcs || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (randomSources.length > 1) {
+      image.src = randomSources[Math.floor(Math.random() * randomSources.length)];
+    }
+
     const build = () => {
       delete image.dataset.particleState;
       if (!image.isConnected || !image.naturalWidth) return;
@@ -731,6 +753,9 @@
       const canvas = document.createElement("canvas");
       canvas.className = (image.className ? image.className + " " : "") + "particle-image";
       canvas.style.aspectRatio = image.naturalWidth + " / " + image.naturalHeight;
+      if (randomSources.length > 1) {
+        canvas.dataset.particleSource = image.getAttribute("src") || image.src;
+      }
       const alt = image.getAttribute("alt") || "";
       if (alt) {
         canvas.setAttribute("role", "img");
