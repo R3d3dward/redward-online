@@ -506,6 +506,14 @@
   let sourceNode = null;
   let audioGraphFailed = false;
 
+  // A 4096-point FFT (~11.7 Hz bins at 48 kHz) resolves bass properly without
+  // the 187 Hz bins of the old 256-point FFT. The decibel window is kept to the
+  // audible range so near-silent low-frequency noise maps to 0, not ~20-30%.
+  const ANALYSIS_FFT_SIZE = 4096;
+  const SMOOTHING = 0.5;
+  const MIN_DECIBELS = -70;
+  const MAX_DECIBELS = -16;
+
   const ensureAudioGraph = () => {
     if (sourceNode || audioGraphFailed) return;
     const AudioCtor = window.AudioContext || window.webkitAudioContext;
@@ -517,10 +525,10 @@
       audioContext = audioContext || new AudioCtor();
       sourceNode = audioContext.createMediaElementSource(audio);
       analyser = audioContext.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.62;
-      analyser.minDecibels = -88;
-      analyser.maxDecibels = -18;
+      analyser.fftSize = ANALYSIS_FFT_SIZE;
+      analyser.smoothingTimeConstant = SMOOTHING;
+      analyser.minDecibels = MIN_DECIBELS;
+      analyser.maxDecibels = MAX_DECIBELS;
       sourceNode.connect(analyser);
       analyser.connect(audioContext.destination);
       if (audioContext.state === "suspended") {
@@ -538,38 +546,57 @@
   // Tuning knobs:
   // MAX_PARTICLES caps the pool; PARTICLE_LIFETIME is the maximum age.
   // RISE_SPEED is the constant climb speed (px per 60fps frame) — no ramp.
-  // MIN_RISE / MAX_RISE set how far a quietest / loudest bin's plume climbs.
+  // MIN_RISE / MAX_RISE set how far the quietest / loudest band's plume climbs.
   // BASE_EMIT / ENERGY_EMIT set emission (mirrored particle pairs per second
   // per lattice cell) at silence and at full spectrum energy.
   // PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
   const MAX_PARTICLES = 10000;
   const PARTICLE_LIFETIME = 5.2; // seconds, maximum particle age
   const RISE_SPEED = 0.42; // pixels per 60fps frame, constant per particle
-  const MIN_RISE = 10; // pixels climbed by the quietest bins
-  const MAX_RISE = 126; // pixels climbed by full-energy bins
+  const MIN_RISE = 10; // pixels climbed by the quietest bands
+  const MAX_RISE = 126; // pixels climbed by full-energy bands
   const BASE_EMIT = 0; // mirrored pairs per second per cell at silence
   const ENERGY_EMIT = 50; // extra mirrored pairs per second per cell at full energy
   const PARTICLE_BRIGHTNESS = 0.8; // global alpha multiplier
-  const COLUMN_COUNT = 64;
   const DOT_SIZE = 2;
   const DOT_PITCH_X = 5;
 
-  const levels = new Array(COLUMN_COUNT).fill(0);
-  const targets = new Array(COLUMN_COUNT).fill(0);
+  // Log-spaced spectrum: BAND_COUNT bands from F_MIN (center/bass) to F_MAX
+  // (edges/treble). Band 0 is the center column; band BAND_COUNT - 1 is the
+  // outer edge. Ranges are built from the real sample rate and FFT size, so
+  // bass gets distinct bands instead of sharing linear 187 Hz bins.
+  const BAND_COUNT = 33;
+  const F_MIN = 35; // Hz, lower edge of the center (bass) band
+  const F_MAX = 16000; // Hz, upper edge of the outermost (treble) band
+  const NOISE_FLOOR = 0.06; // normalized byte level treated as silence
+  const LEVEL_CURVE = 0.8; // <1 lifts quiet bands
+  const LEVEL_GAIN = 1.2; // pre-clamp gain so loud plumes stay bold
+  // Time-domain RMS gate: keeps near-silent audio (intros, tails, noise floor)
+  // from driving low-frequency FFT bytes into phantom bass plumes.
+  const SILENCE_RMS = 0.004;
+  const FULL_RMS = 0.03;
+
+  const levels = new Array(BAND_COUNT).fill(0);
+  const targets = new Array(BAND_COUNT).fill(0);
   let halfCells = [];
   const particles = [];
-  const binRanges = [];
+  let bandRanges = [];
+  let bandRangesKey = "";
 
-  const centerIndex = (COLUMN_COUNT - 1) / 2;
-  for (let column = 0; column < COLUMN_COUNT; column++) {
-    const distance = Math.abs(column - centerIndex) / centerIndex;
-    const start = Math.min(95, Math.floor(Math.pow(distance, 1.75) * 96) + 1);
-    const end = Math.min(
-      96,
-      Math.max(start + 1, Math.floor(Math.pow(Math.min(1, distance + 0.09), 1.75) * 96) + 1)
-    );
-    binRanges.push([start, end]);
-  }
+  const computeBandRanges = (sampleRate, fftSize) => {
+    const binCount = Math.floor(fftSize / 2);
+    const binHz = sampleRate / fftSize;
+    const ratio = Math.pow(F_MAX / F_MIN, 1 / BAND_COUNT);
+    const ranges = new Array(BAND_COUNT);
+    for (let band = 0; band < BAND_COUNT; band++) {
+      const lowHz = F_MIN * Math.pow(ratio, band);
+      const highHz = F_MIN * Math.pow(ratio, band + 1);
+      const start = Math.max(1, Math.min(binCount - 1, Math.floor(lowHz / binHz)));
+      const end = Math.max(start + 1, Math.min(binCount, Math.ceil(highHz / binHz)));
+      ranges[band] = [start, end];
+    }
+    return ranges;
+  };
 
   const reducedMotionQuery =
     typeof window.matchMedia === "function"
@@ -592,6 +619,7 @@
   let visualizerHeight = 0;
   let visualizerDpr = 1;
   let frequencyData = null;
+  let timeData = null;
   let lastFrameTime = 0;
   let lastReducedDraw = 0;
   let animationTime = 0;
@@ -609,11 +637,11 @@
       const mirrorX = visualizerWidth - x - DOT_SIZE;
       const normalized = (x + DOT_SIZE / 2) / visualizerWidth;
       const distance = Math.min(1, Math.abs(normalized - 0.5) * 2);
-      const column = Math.max(
+      const band = Math.max(
         0,
-        Math.min(COLUMN_COUNT - 1, Math.round(centerIndex - distance * centerIndex))
+        Math.min(BAND_COUNT - 1, Math.round(distance * (BAND_COUNT - 1)))
       );
-      halfCells[i] = { x, mirrorX, column, accum: 0 };
+      halfCells[i] = { x, mirrorX, band, accum: 0 };
     }
   };
 
@@ -681,18 +709,42 @@
     const dtScale = Math.max(0.35, Math.min(2.2, dt / 16.667));
 
     const hasAudio = Boolean(analyser) && state.playing;
+    let gate = 0;
     if (hasAudio) {
       if (!frequencyData || frequencyData.length !== analyser.frequencyBinCount) {
         frequencyData = new Uint8Array(analyser.frequencyBinCount);
       }
       analyser.getByteFrequencyData(frequencyData);
+
+      const sampleRate = audioContext ? audioContext.sampleRate : 48000;
+      const rangesKey = sampleRate + ":" + analyser.fftSize;
+      if (!bandRanges.length || bandRangesKey !== rangesKey) {
+        bandRanges = computeBandRanges(sampleRate, analyser.fftSize);
+        bandRangesKey = rangesKey;
+      }
+
+      if (typeof analyser.getFloatTimeDomainData === "function") {
+        if (!timeData || timeData.length !== analyser.fftSize) {
+          timeData = new Float32Array(analyser.fftSize);
+        }
+        analyser.getFloatTimeDomainData(timeData);
+        let sumSquares = 0;
+        for (let i = 0; i < timeData.length; i++) sumSquares += timeData[i] * timeData[i];
+        const rms = Math.sqrt(sumSquares / timeData.length);
+        gate =
+          rms <= SILENCE_RMS
+            ? 0
+            : Math.min(1, (rms - SILENCE_RMS) / (FULL_RMS - SILENCE_RMS));
+      } else {
+        gate = 1;
+      }
     }
 
-    for (let column = 0; column < COLUMN_COUNT; column++) {
-      if (hasAudio && frequencyData) {
-        const range = binRanges[column];
-        const start = Math.min(frequencyData.length - 1, range[0]);
-        const end = Math.min(frequencyData.length, Math.max(start + 1, range[1]));
+    for (let band = 0; band < BAND_COUNT; band++) {
+      if (hasAudio && gate > 0 && frequencyData && bandRanges.length) {
+        const range = bandRanges[band];
+        const start = range[0];
+        const end = range[1];
         let sum = 0;
         let peak = 0;
         for (let bin = start; bin < end; bin++) {
@@ -701,19 +753,20 @@
           if (value > peak) peak = value;
         }
         const average = sum / (end - start);
-        const level = (average * 0.45 + peak * 0.55) / 255;
-        targets[column] = Math.max(0, Math.min(1, Math.pow(level, 1.1) * 1.7));
+        const raw = (average * 0.45 + peak * 0.55) / 255;
+        const normalized = Math.max(0, (raw - NOISE_FLOOR) / (1 - NOISE_FLOOR));
+        targets[band] = Math.min(1, Math.pow(normalized, LEVEL_CURVE) * LEVEL_GAIN * gate);
       } else {
-        targets[column] = 0;
+        targets[band] = 0;
       }
     }
 
     if (!reducedMotion) animationTime += dt;
 
-    for (let column = 0; column < COLUMN_COUNT; column++) {
-      const target = targets[column];
-      const rate = target > levels[column] ? 0.9 : 0.24;
-      levels[column] += (target - levels[column]) * Math.min(1, rate * dtScale * 1.6);
+    for (let band = 0; band < BAND_COUNT; band++) {
+      const target = targets[band];
+      const rate = target > levels[band] ? 0.9 : 0.24;
+      levels[band] += (target - levels[band]) * Math.min(1, rate * dtScale * 1.6);
     }
 
     const darkTheme = document.documentElement.getAttribute("data-theme") === "dark";
@@ -730,7 +783,7 @@
       if (hasAudio) {
         for (let i = 0; i < halfCells.length; i++) {
           const cell = halfCells[i];
-          const level = levels[cell.column];
+          const level = levels[cell.band];
           const riseHeight = MIN_RISE + Math.pow(level, 0.85) * (MAX_RISE - MIN_RISE);
           const rows = Math.max(1, Math.floor(riseHeight / 5));
           for (let row = 0; row < rows; row++) {
@@ -750,7 +803,7 @@
         const dtSec = dt / 1000;
         for (let i = 0; i < halfCells.length; i++) {
           const cell = halfCells[i];
-          const level = levels[cell.column];
+          const level = levels[cell.band];
           const weight = Math.pow(level, 1.35);
           const rate = BASE_EMIT + ENERGY_EMIT * weight;
           cell.accum = Math.min(cell.accum + rate * dtSec, 4);
