@@ -52,7 +52,7 @@
   // The player track title is drawn with 1px dots at a tiny grid, so it reads
   // dimmer than page headings. It gets a small overall brightness lift plus
   // occasional accent-coloured sparks that pop for a particle's lifetime.
-  const PLAYER_BRIGHTNESS = 1.22;
+  const PLAYER_BRIGHTNESS = 1.7;
   const PLAYER_SPARK_CHANCE = 0.12;
   const SPARK_BOOST = 1.35;
 
