@@ -622,7 +622,8 @@ html.particle-titles-loading .player-bar .player-track,
 
 .skill-fill {
   display: block;
-  width: var(--level, 0%);
+  /* Clamp negative levels (see the -9% joke skill) to an empty bar. */
+  width: max(0%, var(--level, 0%));
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent-strong), var(--accent));
