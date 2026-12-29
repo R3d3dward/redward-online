@@ -470,6 +470,7 @@
       const target = link.getAttribute("target");
       if (target && target !== "_self") return;
       if (link.hasAttribute("download")) return;
+      if (link.hasAttribute("data-no-pjax")) return;
       if (link.dataset.lightbox !== undefined) return;
       if (link.classList.contains("work-card--video")) return;
 

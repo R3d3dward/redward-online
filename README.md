@@ -29,8 +29,8 @@ redward-online/
 ├── tools/sync-music.py       Rebuilds js/music-data.js from MP3 ID3 tags
 ├── _headers, _redirects      Cloudflare security/cache headers + / → /welcome redirect
 ├── wrangler.jsonc            Workers static-assets config (asset dir, 404 handling)
-├── .assetsignore             Keeps repo-only files (README, docs, tools, .git) and extract/ out of the upload
-├── extract/                 Hidden ARG subdomain (extract.redward.online): data-extraction puzzle
+├── .assetsignore             Keeps repo-only files (README, docs, tools, .git) out of the upload
+├── extract/                 Hidden ARG page (served at /extract/): data-extraction puzzle
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -64,9 +64,9 @@ npx wrangler deploy --dry-run
 
 Custom domain: **Settings → Domains & Routes → Add → Custom domain** should list `redward.online` (and `www.redward.online` if desired). See the troubleshooting section below if you get a DNS-record error.
 
-### Hidden ARG subdomain (`extract.redward.online`)
+### Hidden ARG page (`/extract/`)
 
-`extract/` is a self-contained mini-site (own `index.html`, CSS, JS, `wrangler.jsonc`, `_headers`, `robots.txt`) presenting a "Pockets // Extract" data-extraction console. It is a reskin of the classic Japanese river-crossing puzzle:
+`extract/` is a self-contained page (own `index.html`, CSS, JS) served by the main Worker at `redward.online/extract/`. Visiting `/extract` redirects to `/extract/` through Workers static-assets HTML handling. It presents a "Pockets // Extract" data-extraction console and is a reskin of the classic Japanese river-crossing puzzle:
 
 - **SYSADMIN_DAEMON** (policeman, AUTHKEY): sandboxes ROGUE_WORM.
 - **ROGUE_WORM** (thief): corrupts any other packet in its buffer unless SYSADMIN_DAEMON is present.
@@ -75,11 +75,12 @@ Custom domain: **Settings → Domains & Routes → Add → Custom domain** shoul
 - **BIOMETRIC_KEY_A/B** and **SYNDICATE_PAYLOAD_A/B**: no AUTHKEY.
 - The link moves 1-2 packets per transfer and requires at least one AUTHKEY holder in the queue. Shortest solution: 17 transfers.
 
-Wiring and deployment:
+Wiring and access:
 
-- The root `.assetsignore` excludes `/extract/`, so the main Worker does not serve it. The only hint is the **Personal Touch** heading on `services.html`, which is a plain, unstyled link (`a.secret-link`) to `https://extract.redward.online/`.
-- Deploy it as its own Worker (config name `redward-extract`): in Cloudflare create a Workers Builds project from this repo with **root directory `extract`**, build command blank, deploy command `npx wrangler deploy`, then add the custom domain `extract.redward.online` under **Settings → Domains & Routes**. Until that Worker exists the hidden link 404s; preview locally with `cd extract && py -3 -m http.server 8000`.
-- Progress persists in `localStorage` under `redward-extract-v1`; the PURGE / RESET button clears it. The page is `noindex` with a `Disallow: /` robots.txt.
+- The only link from the rest of the site is the **Personal Touch** heading on `services.html`: a plain, unstyled link (`a.secret-link`, `data-no-pjax`) to `extract/`. `data-no-pjax` tells `js/main.js` to do a normal full-page navigation instead of a PJAX swap (the console is not part of the main layout).
+- The page is `noindex`, left out of `sitemap.xml`, and the root `robots.txt` adds `Disallow: /extract/` (which doubles as a breadcrumb for players who read robots.txt).
+- Progress persists in `localStorage` under `redward-extract-v1`; the PURGE / RESET button clears it.
+- Preview locally from the repo root and open <http://localhost:8000/extract/>.
 
 ### Custom domain error: "already has externally managed DNS records"
 
