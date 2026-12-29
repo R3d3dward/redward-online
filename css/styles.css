@@ -590,6 +590,59 @@ html.particle-titles-loading .player-bar .player-track,
   margin-bottom: 2rem;
 }
 
+.skills-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 22px;
+}
+
+.skills-head .section-title {
+  margin: 0;
+}
+
+.skills-sort {
+  display: flex;
+  gap: 8px;
+}
+
+.skill-sort-btn {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.skill-sort-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+.skill-sort-btn.is-active {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.skill-sort-btn.is-active::after {
+  content: " \2191";
+}
+
+.skill-sort-btn.is-active[data-dir="desc"]::after {
+  content: " \2193";
+}
+
 .skills {
   display: grid;
   gap: 17px;
@@ -2897,6 +2950,11 @@ html[data-theme="dark"] .skill-track {
 }
 
 html[data-theme="dark"] .filter-btn.is-active {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+html[data-theme="dark"] .skill-sort-btn.is-active {
   border-color: var(--accent-strong);
   background: var(--accent-strong);
 }

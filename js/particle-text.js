@@ -49,6 +49,12 @@
   const SPAWN_COVERAGE = 0.08;
   const DOT_RATIO = 0.62;
   const BASE_ALPHA = 0.96;
+  // The player track title is drawn with 1px dots at a tiny grid, so it reads
+  // dimmer than page headings. It gets a small overall brightness lift plus
+  // occasional accent-coloured sparks that pop for a particle's lifetime.
+  const PLAYER_BRIGHTNESS = 1.22;
+  const PLAYER_SPARK_CHANCE = 0.12;
+  const SPARK_BOOST = 1.35;
 
   const INTRO_DURATION = 420;
   const INTRO_STAGGER = 240;
@@ -97,6 +103,8 @@
       paddingScale: 0.42,
       paddingMin: 7,
       observeText: true,
+      brightness: PLAYER_BRIGHTNESS,
+      sparkChance: PLAYER_SPARK_CHANCE,
     },
   ];
 
@@ -250,6 +258,10 @@
           : "none",
       noWrap: Boolean(options.noWrap),
       autoMorph: options.autoMorph !== false,
+      brightness:
+        Number(options.brightness) > 0 ? Number(options.brightness) : 1,
+      sparkChance:
+        Number(options.sparkChance) > 0 ? Number(options.sparkChance) : 0,
       dpr: Math.min(window.devicePixelRatio || 1, MAX_DPR),
       pitch: 3,
       baseDotSize: 2,
@@ -420,10 +432,13 @@
         LIFETIME_MIN +
         (LIFETIME_MAX - LIFETIME_MIN) * Math.pow(coverage, LIFETIME_CURVE);
       const life = lifeBase * (0.85 + 0.3 * r1);
+      const spark = state.sparkChance > 0 && r3 < state.sparkChance;
       const brightness =
         (0.58 + 0.42 * Math.sqrt(coverage)) *
         (0.84 + 0.32 * r2) *
-        (r3 < 0.08 ? 1.15 : 1);
+        (r3 < 0.08 ? 1.15 : 1) *
+        state.brightness *
+        (spark ? SPARK_BOOST : 1);
 
       let particle = state.pool.pop();
       if (!particle) particle = {};
@@ -436,6 +451,7 @@
       particle.fadeOut = Math.min(FADE_OUT_MAX, life * 0.45);
       particle.brightness = brightness > 1.35 ? 1.35 : brightness;
       particle.accent = cell.accent;
+      particle.spark = spark;
       particle.wobblePhase = cell.seed * TAU + r4 * TAU;
       particle.wobbleSpeed =
         WOBBLE_MIN_SPEED + r5 * (WOBBLE_MAX_SPEED - WOBBLE_MIN_SPEED);
@@ -558,7 +574,8 @@
         ctx.fillStyle = pass === 0 ? palette.normal : palette.accent;
         for (let i = 0; i < particles.length; i++) {
           const p = particles[i];
-          if (pass === 1 ? p.accent === 0 : p.accent !== 0) continue;
+          const useAccent = Boolean(p.accent) || p.spark;
+          if (pass === 1 ? !useAccent : useAccent) continue;
           if (p.alpha <= 0) continue;
           ctx.globalAlpha = p.alpha;
           ctx.fillRect(
@@ -1288,6 +1305,8 @@
         boxHeight: content.box.boxHeight,
         noWrap: Boolean(config.truncate),
         autoMorph: true,
+        brightness: config.brightness,
+        sparkChance: config.sparkChance,
       });
 
       if (!renderer) {

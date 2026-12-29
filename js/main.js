@@ -3,6 +3,97 @@
 (function () {
   "use strict";
 
+  const initSkillsSort = () => {
+    const skillsList = document.querySelector(".skills");
+    const sortButtons = Array.from(document.querySelectorAll("[data-skill-sort]"));
+    if (!skillsList || !sortButtons.length) return;
+
+    const rows = Array.from(skillsList.querySelectorAll(".skill"));
+    if (!rows.length) return;
+
+    const initialOrder = new Map(rows.map((row, index) => [row, index]));
+    const labels = {
+      name: "Sort skills by name",
+      level: "Sort skills by proficiency",
+    };
+
+    const skillName = (row) => {
+      const el = row.querySelector(".skill-head span");
+      return el ? el.textContent.trim() : "";
+    };
+
+    const skillLevel = (row) => {
+      const el = row.querySelector(".skill-value");
+      const value = el ? parseFloat(el.textContent) : 0;
+      return Number.isFinite(value) ? value : 0;
+    };
+
+    let activeKey = null;
+    let direction = "asc";
+
+    const compare = (a, b, key) => {
+      let result;
+      if (key === "name") {
+        result = skillName(a).localeCompare(skillName(b), undefined, {
+          sensitivity: "base",
+          numeric: true,
+        });
+      } else {
+        result = skillLevel(a) - skillLevel(b);
+        if (result === 0) {
+          result = skillName(a).localeCompare(skillName(b), undefined, {
+            sensitivity: "base",
+            numeric: true,
+          });
+        }
+      }
+      if (direction === "desc") result = -result;
+      if (result === 0) {
+        result = (initialOrder.get(a) || 0) - (initialOrder.get(b) || 0);
+      }
+      return result;
+    };
+
+    const applySort = (key, nextDirection) => {
+      activeKey = key;
+      direction = nextDirection;
+      const sorted = rows.slice().sort((a, b) => compare(a, b, key));
+      sorted.forEach((row) => skillsList.appendChild(row));
+
+      sortButtons.forEach((button) => {
+        const isActive = button.dataset.skillSort === key;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+        if (isActive) {
+          button.dataset.dir = direction;
+          const label =
+            labels[key] + (direction === "asc" ? ", ascending" : ", descending");
+          button.setAttribute("aria-label", label);
+          button.title = label;
+        } else {
+          delete button.dataset.dir;
+          const label = labels[key] || "Sort skills";
+          button.setAttribute("aria-label", label);
+          button.title = label;
+        }
+      });
+    };
+
+    sortButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.skillSort;
+        if (key !== "name" && key !== "level") return;
+        let nextDirection;
+        if (activeKey === key) {
+          nextDirection = direction === "asc" ? "desc" : "asc";
+        } else {
+          nextDirection = key === "level" ? "desc" : "asc";
+        }
+        applySort(key, nextDirection);
+      });
+    });
+  };
+
   const initWorksFilter = () => {
     const filterButtons = Array.from(document.querySelectorAll(".filter-btn"));
     const workItems = Array.from(document.querySelectorAll(".work-item"));
@@ -253,6 +344,7 @@
   };
 
   const initPage = () => {
+    initSkillsSort();
     initWorksFilter();
     initVideoCards();
     initLightbox();
