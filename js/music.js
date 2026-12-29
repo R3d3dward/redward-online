@@ -502,7 +502,7 @@
   /* ---------- Web Audio graph ---------- */
 
   let audioContext = null;
-  let analyser = null;
+  const analysers = [null, null]; // [left, right]
   let sourceNode = null;
   let audioGraphFailed = false;
 
@@ -524,47 +524,63 @@
     try {
       audioContext = audioContext || new AudioCtor();
       sourceNode = audioContext.createMediaElementSource(audio);
-      analyser = audioContext.createAnalyser();
-      analyser.fftSize = ANALYSIS_FFT_SIZE;
-      analyser.smoothingTimeConstant = SMOOTHING;
-      analyser.minDecibels = MIN_DECIBELS;
-      analyser.maxDecibels = MAX_DECIBELS;
-      sourceNode.connect(analyser);
-      analyser.connect(audioContext.destination);
+
+      // Split the stereo signal into separate left/right analysers instead of
+      // relying on the AnalyserNode's mono down-mix. The analysers pass their
+      // channel through to a merger so playback stays stereo.
+      const splitter = audioContext.createChannelSplitter(2);
+      const merger = audioContext.createChannelMerger(2);
+      analysers[0] = audioContext.createAnalyser();
+      analysers[1] = audioContext.createAnalyser();
+      for (const node of analysers) {
+        node.fftSize = ANALYSIS_FFT_SIZE;
+        node.smoothingTimeConstant = SMOOTHING;
+        node.minDecibels = MIN_DECIBELS;
+        node.maxDecibels = MAX_DECIBELS;
+      }
+      sourceNode.connect(splitter);
+      splitter.connect(analysers[0], 0, 0);
+      splitter.connect(analysers[1], 1, 0);
+      analysers[0].connect(merger, 0, 0);
+      analysers[1].connect(merger, 0, 1);
+      merger.connect(audioContext.destination);
       if (audioContext.state === "suspended") {
         audioContext.resume().catch(() => {});
       }
     } catch (error) {
       audioGraphFailed = true;
-      analyser = null;
+      analysers[0] = null;
+      analysers[1] = null;
       sourceNode = null;
     }
   };
 
-  /* ---------- Symmetric particle waterfall visualizer ---------- */
+  /* ---------- Stereo particle waterfall visualizer ---------- */
 
   // Tuning knobs:
   // MAX_PARTICLES caps the pool; PARTICLE_LIFETIME is the maximum age.
   // RISE_SPEED is the constant climb speed (px per 60fps frame) — no ramp.
   // MIN_RISE / MAX_RISE set how far the quietest / loudest band's plume climbs.
-  // BASE_EMIT / ENERGY_EMIT set emission (mirrored particle pairs per second
-  // per lattice cell) at silence and at full spectrum energy.
+  // BASE_EMIT / ENERGY_EMIT set emission (particles per second per lattice
+  // cell) at silence and at full spectrum energy.
   // PARTICLE_BRIGHTNESS scales dot alpha to keep the controls legible.
   const MAX_PARTICLES = 10000;
   const PARTICLE_LIFETIME = 5.2; // seconds, maximum particle age
   const RISE_SPEED = 0.42; // pixels per 60fps frame, constant per particle
   const MIN_RISE = 10; // pixels climbed by the quietest bands
   const MAX_RISE = 126; // pixels climbed by full-energy bands
-  const BASE_EMIT = 0; // mirrored pairs per second per cell at silence
-  const ENERGY_EMIT = 50; // extra mirrored pairs per second per cell at full energy
+  const BASE_EMIT = 0; // particles per second per cell at silence
+  const ENERGY_EMIT = 50; // extra particles per second per cell at full energy
   const PARTICLE_BRIGHTNESS = 0.8; // global alpha multiplier
   const DOT_SIZE = 2;
   const DOT_PITCH_X = 5;
 
-  // Log-spaced spectrum: BAND_COUNT bands from F_MIN (center/bass) to F_MAX
-  // (edges/treble). Band 0 is the center column; band BAND_COUNT - 1 is the
-  // outer edge. Ranges are built from the real sample rate and FFT size, so
-  // bass gets distinct bands instead of sharing linear 187 Hz bins.
+  // Log-spaced spectrum per stereo channel: BAND_COUNT bands from F_MIN
+  // (center/bass) to F_MAX (outer edges/treble). Left-half cells read the
+  // left channel and right-half cells read the right channel, so bass sits in
+  // the middle of each side and treble sits at the outer edges. Ranges are
+  // built from the real sample rate and FFT size, so bass gets distinct bands
+  // instead of sharing linear 187 Hz bins.
   const BAND_COUNT = 33;
   const F_MIN = 35; // Hz, lower edge of the center (bass) band
   const F_MAX = 16000; // Hz, upper edge of the outermost (treble) band
@@ -576,9 +592,15 @@
   const SILENCE_RMS = 0.004;
   const FULL_RMS = 0.03;
 
-  const levels = new Array(BAND_COUNT).fill(0);
-  const targets = new Array(BAND_COUNT).fill(0);
-  let halfCells = [];
+  const levels = [
+    new Array(BAND_COUNT).fill(0),
+    new Array(BAND_COUNT).fill(0),
+  ];
+  const targets = [
+    new Array(BAND_COUNT).fill(0),
+    new Array(BAND_COUNT).fill(0),
+  ];
+  let cells = [];
   const particles = [];
   let bandRanges = [];
   let bandRangesKey = "";
@@ -618,8 +640,8 @@
   let visualizerWidth = 0;
   let visualizerHeight = 0;
   let visualizerDpr = 1;
-  let frequencyData = null;
-  let timeData = null;
+  const frequencyData = [null, null];
+  const timeData = [null, null];
   let lastFrameTime = 0;
   let lastReducedDraw = 0;
   let animationTime = 0;
@@ -630,18 +652,17 @@
   const rebuildCells = () => {
     const cellCount = Math.max(1, Math.floor(visualizerWidth / DOT_PITCH_X));
     const offset = (visualizerWidth - cellCount * DOT_PITCH_X) / 2;
-    const half = Math.ceil(cellCount / 2);
-    halfCells = new Array(half);
-    for (let i = 0; i < half; i++) {
+    cells = new Array(cellCount);
+    for (let i = 0; i < cellCount; i++) {
       const x = offset + i * DOT_PITCH_X;
-      const mirrorX = visualizerWidth - x - DOT_SIZE;
       const normalized = (x + DOT_SIZE / 2) / visualizerWidth;
       const distance = Math.min(1, Math.abs(normalized - 0.5) * 2);
       const band = Math.max(
         0,
         Math.min(BAND_COUNT - 1, Math.round(distance * (BAND_COUNT - 1)))
       );
-      halfCells[i] = { x, mirrorX, band, accum: 0 };
+      const side = normalized < 0.5 ? 0 : 1;
+      cells[i] = { x, band, side, accum: 0 };
     }
   };
 
@@ -680,13 +701,12 @@
     });
   };
 
-  const emitPair = (cell, energy) => {
+  const emitParticle = (cell, energy) => {
     const speed = RISE_SPEED * (0.9 + Math.random() * 0.2);
     const rise = MIN_RISE + Math.pow(energy, 0.85) * (MAX_RISE - MIN_RISE);
     const lifetimeFrames = Math.min(PARTICLE_LIFETIME * 60, rise / speed);
     const fadeIn = 3 + Math.random() * 3;
     spawnParticle(cell.x, energy, speed, lifetimeFrames, fadeIn);
-    if (cell.mirrorX !== cell.x) spawnParticle(cell.mirrorX, energy, speed, lifetimeFrames, fadeIn);
   };
 
   const tick = (timestamp) => {
@@ -708,69 +728,85 @@
     lastFrameTime = timestamp;
     const dtScale = Math.max(0.35, Math.min(2.2, dt / 16.667));
 
-    const hasAudio = Boolean(analyser) && state.playing;
-    let gate = 0;
+    const hasAudio = Boolean(analysers[0] && analysers[1]) && state.playing;
+    const gates = [0, 0];
     if (hasAudio) {
-      if (!frequencyData || frequencyData.length !== analyser.frequencyBinCount) {
-        frequencyData = new Uint8Array(analyser.frequencyBinCount);
+      for (let side = 0; side < 2; side++) {
+        const node = analysers[side];
+        if (!frequencyData[side] || frequencyData[side].length !== node.frequencyBinCount) {
+          frequencyData[side] = new Uint8Array(node.frequencyBinCount);
+        }
+        node.getByteFrequencyData(frequencyData[side]);
       }
-      analyser.getByteFrequencyData(frequencyData);
 
       const sampleRate = audioContext ? audioContext.sampleRate : 48000;
-      const rangesKey = sampleRate + ":" + analyser.fftSize;
+      const rangesKey = sampleRate + ":" + analysers[0].fftSize;
       if (!bandRanges.length || bandRangesKey !== rangesKey) {
-        bandRanges = computeBandRanges(sampleRate, analyser.fftSize);
+        bandRanges = computeBandRanges(sampleRate, analysers[0].fftSize);
         bandRangesKey = rangesKey;
       }
 
-      if (typeof analyser.getFloatTimeDomainData === "function") {
-        if (!timeData || timeData.length !== analyser.fftSize) {
-          timeData = new Float32Array(analyser.fftSize);
+      for (let side = 0; side < 2; side++) {
+        const node = analysers[side];
+        if (typeof node.getFloatTimeDomainData === "function") {
+          if (!timeData[side] || timeData[side].length !== node.fftSize) {
+            timeData[side] = new Float32Array(node.fftSize);
+          }
+          node.getFloatTimeDomainData(timeData[side]);
+          const samples = timeData[side];
+          let sumSquares = 0;
+          for (let i = 0; i < samples.length; i++) sumSquares += samples[i] * samples[i];
+          const rms = Math.sqrt(sumSquares / samples.length);
+          gates[side] =
+            rms <= SILENCE_RMS
+              ? 0
+              : Math.min(1, (rms - SILENCE_RMS) / (FULL_RMS - SILENCE_RMS));
+        } else {
+          gates[side] = 1;
         }
-        analyser.getFloatTimeDomainData(timeData);
-        let sumSquares = 0;
-        for (let i = 0; i < timeData.length; i++) sumSquares += timeData[i] * timeData[i];
-        const rms = Math.sqrt(sumSquares / timeData.length);
-        gate =
-          rms <= SILENCE_RMS
-            ? 0
-            : Math.min(1, (rms - SILENCE_RMS) / (FULL_RMS - SILENCE_RMS));
-      } else {
-        gate = 1;
       }
     }
 
-    for (let band = 0; band < BAND_COUNT; band++) {
-      if (hasAudio && gate > 0 && frequencyData && bandRanges.length) {
-        const range = bandRanges[band];
-        const start = range[0];
-        const end = range[1];
-        let sum = 0;
-        let peak = 0;
-        for (let bin = start; bin < end; bin++) {
-          const value = frequencyData[bin];
-          sum += value;
-          if (value > peak) peak = value;
+    for (let side = 0; side < 2; side++) {
+      for (let band = 0; band < BAND_COUNT; band++) {
+        if (hasAudio && gates[side] > 0 && frequencyData[side] && bandRanges.length) {
+          const range = bandRanges[band];
+          const start = range[0];
+          const end = range[1];
+          const data = frequencyData[side];
+          let sum = 0;
+          let peak = 0;
+          for (let bin = start; bin < end; bin++) {
+            const value = data[bin];
+            sum += value;
+            if (value > peak) peak = value;
+          }
+          const average = sum / (end - start);
+          const raw = (average * 0.45 + peak * 0.55) / 255;
+          const normalized = Math.max(0, (raw - NOISE_FLOOR) / (1 - NOISE_FLOOR));
+          targets[side][band] = Math.min(
+            1,
+            Math.pow(normalized, LEVEL_CURVE) * LEVEL_GAIN * gates[side]
+          );
+        } else {
+          targets[side][band] = 0;
         }
-        const average = sum / (end - start);
-        const raw = (average * 0.45 + peak * 0.55) / 255;
-        const normalized = Math.max(0, (raw - NOISE_FLOOR) / (1 - NOISE_FLOOR));
-        targets[band] = Math.min(1, Math.pow(normalized, LEVEL_CURVE) * LEVEL_GAIN * gate);
-      } else {
-        targets[band] = 0;
       }
     }
 
     if (!reducedMotion) animationTime += dt;
 
-    for (let band = 0; band < BAND_COUNT; band++) {
-      const target = targets[band];
-      const rate = target > levels[band] ? 0.9 : 0.24;
-      levels[band] += (target - levels[band]) * Math.min(1, rate * dtScale * 1.6);
+    for (let side = 0; side < 2; side++) {
+      for (let band = 0; band < BAND_COUNT; band++) {
+        const target = targets[side][band];
+        const current = levels[side][band];
+        const rate = target > current ? 0.9 : 0.24;
+        levels[side][band] = current + (target - current) * Math.min(1, rate * dtScale * 1.6);
+      }
     }
 
     const darkTheme = document.documentElement.getAttribute("data-theme") === "dark";
-    const dotRgb = darkTheme ? "255, 132, 114" : "10, 14, 20";
+    const dotRgb = darkTheme ? "255, 132, 114" : "11, 11, 12";
     const alphaScale = PARTICLE_BRIGHTNESS * (darkTheme ? 1 : 0.9);
 
     ctx.setTransform(visualizerDpr, 0, 0, visualizerDpr, 0, 0);
@@ -781,9 +817,9 @@
     if (reducedMotion) {
       // Static histogram fallback for reduced-motion users; audio only.
       if (hasAudio) {
-        for (let i = 0; i < halfCells.length; i++) {
-          const cell = halfCells[i];
-          const level = levels[cell.band];
+        for (let i = 0; i < cells.length; i++) {
+          const cell = cells[i];
+          const level = levels[cell.side][cell.band];
           const riseHeight = MIN_RISE + Math.pow(level, 0.85) * (MAX_RISE - MIN_RISE);
           const rows = Math.max(1, Math.floor(riseHeight / 5));
           for (let row = 0; row < rows; row++) {
@@ -792,18 +828,17 @@
             ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
             const y = Math.round(height - 2 - DOT_SIZE - row * 5);
             ctx.fillRect(cell.x, y, DOT_SIZE, DOT_SIZE);
-            if (cell.mirrorX !== cell.x) ctx.fillRect(cell.mirrorX, y, DOT_SIZE, DOT_SIZE);
           }
         }
       }
     } else {
       if (!hasAudio) {
-        for (let i = 0; i < halfCells.length; i++) halfCells[i].accum = 0;
+        for (let i = 0; i < cells.length; i++) cells[i].accum = 0;
       } else {
         const dtSec = dt / 1000;
-        for (let i = 0; i < halfCells.length; i++) {
-          const cell = halfCells[i];
-          const level = levels[cell.band];
+        for (let i = 0; i < cells.length; i++) {
+          const cell = cells[i];
+          const level = levels[cell.side][cell.band];
           const weight = Math.pow(level, 1.35);
           const rate = BASE_EMIT + ENERGY_EMIT * weight;
           cell.accum = Math.min(cell.accum + rate * dtSec, 4);
@@ -813,7 +848,7 @@
               break;
             }
             cell.accum -= 1;
-            emitPair(cell, level);
+            emitParticle(cell, level);
           }
         }
       }
@@ -848,9 +883,9 @@
         baselineGradient.addColorStop(0.5, "rgba(255, 158, 132, 0.28)");
         baselineGradient.addColorStop(1, "rgba(250, 104, 98, 0)");
       } else {
-        baselineGradient.addColorStop(0, "rgba(10, 14, 20, 0)");
-        baselineGradient.addColorStop(0.5, "rgba(10, 14, 20, 0.16)");
-        baselineGradient.addColorStop(1, "rgba(10, 14, 20, 0)");
+        baselineGradient.addColorStop(0, "rgba(11, 11, 12, 0)");
+        baselineGradient.addColorStop(0.5, "rgba(11, 11, 12, 0.16)");
+        baselineGradient.addColorStop(1, "rgba(11, 11, 12, 0)");
       }
       baselineGradientWidth = width;
       baselineGradientDark = darkTheme;

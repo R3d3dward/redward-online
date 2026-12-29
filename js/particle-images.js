@@ -8,7 +8,7 @@
   "use strict";
 
   const DARK_COLOR = [255, 132, 114];
-  const LIGHT_COLOR = [10, 14, 20];
+  const LIGHT_COLOR = [11, 11, 12];
   const SELECTOR = "img[data-particle-image]";
   const TAU = Math.PI * 2;
 
@@ -112,7 +112,7 @@
   const WOBBLE_AMP_GAIN = 0.22;
 
   const DARK_FILL = "rgb(255, 132, 114)";
-  const LIGHT_FILL = "rgb(10, 14, 20)";
+  const LIGHT_FILL = "rgb(11, 11, 12)";
 
   const instances = new Set();
   let themeObserver = null;
