@@ -8,7 +8,7 @@ The original Themefisher/Phantom-based version is preserved untouched at `phanto
 
 ```
 redward-online/
-├── index.html                Home / welcome page (served at /)
+├── welcome.html              Home / welcome page (served at /welcome; / redirects here)
 ├── about.html ...            Content pages
 ├── works.html                Filterable works grid + Video cards + BRAINROT music player
 ├── dark-ages.html            Screenplay project page with PDF + page previews
@@ -27,7 +27,7 @@ redward-online/
 │   ├── audio/<release>/      BRAINROT MP3s organized by release (61 tracks)
 │   └── docs/                 dark-ages-blind.pdf
 ├── tools/sync-music.py       Rebuilds js/music-data.js from MP3 ID3 tags
-├── _headers, _redirects      Cloudflare Pages security/cache headers + /welcome.html redirect
+├── _headers, _redirects      Cloudflare Pages security/cache headers + / → /welcome redirect
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -41,7 +41,7 @@ py -3 -m http.server 8000
 # or: npx serve .
 ```
 
-Then open <http://localhost:8000>. The music player and tracks work over `http://`; some browsers restrict audio/iframe behavior on `file://` URLs.
+Then open <http://localhost:8000/welcome.html>. The music player and tracks work over `http://`; some browsers restrict audio/iframe behavior on `file://` URLs.
 
 ## Deploy to Cloudflare Pages
 
@@ -82,7 +82,7 @@ Every page has a theme toggle in the header. The player follows the theme too: l
 
 ## Particle images
 
-Portrait and photo images marked with `data-particle-image` are rendered as living halftone particle canvases that match the player's particles: crisp square dots on a regular lattice, coral (`rgb(255, 132, 114)`) in dark mode and near-black (`rgb(11, 11, 12)`) in light mode. Currently marked: the welcome photo (`welcomeportrait.webp` on `index.html`), the about portrait (`about.html`, randomly chosen from `author-1.webp`–`author-6.webp` on every load via `data-particle-srcs`; the HTML `src` of `author-1.webp` is the no-JS fallback), and all ten testimonial portraits (`testimonials.html`, displayed at 144×144 — 112×112 under 480px — so the dot lattice stays detailed). Works artwork/video thumbnails, the dark-ages screenplay pages, and the home logo stay as normal images so artwork and readable pages aren't degraded; add `data-particle-image` to any other `<img>` to opt it in.
+Portrait and photo images marked with `data-particle-image` are rendered as living halftone particle canvases that match the player's particles: crisp square dots on a regular lattice, coral (`rgb(255, 132, 114)`) in dark mode and near-black (`rgb(11, 11, 12)`) in light mode. Currently marked: the welcome photo (`welcomeportrait.webp` on `welcome.html`), the about portrait (`about.html`, randomly chosen from `author-1.webp`–`author-6.webp` on every load via `data-particle-srcs`; the HTML `src` of `author-1.webp` is the no-JS fallback), and all ten testimonial portraits (`testimonials.html`, displayed at 144×144 — 112×112 under 480px — so the dot lattice stays detailed). Works artwork/video thumbnails, the dark-ages screenplay pages, and the home logo stay as normal images so artwork and readable pages aren't degraded; add `data-particle-image` to any other `<img>` to opt it in.
 
 The renderer lives in `js/particle-images.js`. It fits each marked image into the element's box ("contain", centered on both axes — wider sources keep their full width and are centered vertically with matching transparent space above and below, so mixed aspect ratios share one consistent frame without cropping or stretching; the canvas takes its aspect ratio from the element's rendered box) and downsamples it into a grid of luminance values, stretches contrast with per-image 3rd/97th percentiles, applies a tight unsharp pass (`SHARPEN`) plus a wider local-contrast pass (`CLARITY`), and draws each cell as a dot whose size and opacity follow the tone continuously (sizes are fractional, not rounded, so tones aren't posterized). `DARK_GAMMA` / `LIGHT_GAMMA` are gentle curves that keep midtone detail: dark mode glows where the photo is light, light mode prints ink where the photo is dark. Transparent cutout pixels (as in `welcomeportrait.webp` and most of the `author-*.webp` portraits) are skipped and soft alpha edges are honoured. Cutouts whose opaque pixels run into the source border (e.g. `welcomeportrait.webp`, cropped at the right and bottom) get a smooth alpha feather across a border band (`BORDER_FEATHER`, 11%) on each touched side, so the dot field dissolves instead of ending in a hard rectangular cut; untouched sides keep their organic silhouette edge. A side counts as touched when content covers more than `BORDER_TOUCH_RATIO` of it within `BORDER_TOUCH_BAND` sampled cells of the edge (cells above `BORDER_TOUCH_ALPHA`), which also catches crops whose content sits a pixel or two inside the border (like `welcomeportrait.webp`'s top and left). The fade starts after a small dead zone (`BORDER_INSET`, 4.5%) so dots pushed outward by depth parallax / rise motion can't reach the canvas boundary and hard-clip there (and bloom can't smear glow to the edge). Opaque photos (no alpha, e.g. `author-6.webp` and the testimonial portraits) get the same feather on all four sides, so they float as dot fields instead of rectangles. Dark mode dots follow the light parts of the photo, except for strongly backlit photos where the center subject is much darker than the border — those dot the subject instead (`BACKLIT_THRESHOLD`).
 
