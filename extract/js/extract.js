@@ -83,6 +83,7 @@
   const MAX_QUEUE = 2;
   const OPTIMAL_TRANSFERS = 17;
   const STORAGE_KEY = "redward-extract-v1";
+  const COMPLETE_KEY = "redward-extract-complete";
 
   const BUFFER_LABEL = { source: "BUFFER A", dest: "BUFFER B" };
   const BUFFER_LONG = { source: "BUFFER A // QUARANTINE", dest: "BUFFER B // VAULT" };
@@ -148,6 +149,16 @@
   const clearSaved = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      /* ignore */
+    }
+  };
+
+  const markComplete = () => {
+    try {
+      if (localStorage.getItem(COMPLETE_KEY) !== "1") {
+        localStorage.setItem(COMPLETE_KEY, "1");
+      }
     } catch (error) {
       /* ignore */
     }
@@ -400,6 +411,7 @@
   const renderWinPanel = () => {
     const won = dest.size === PACKETS.length;
     finished = won;
+    if (won) markComplete();
     if (winEl) {
       const wasHidden = winEl.hidden;
       winEl.hidden = !won;

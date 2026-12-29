@@ -726,11 +726,22 @@ html.particle-titles-loading .player-bar .player-track,
   background: var(--ink);
   color: #fff;
   clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
-  transition: background 0.25s ease;
+  transition: background 0.25s ease, color 0.25s ease;
 }
 
 .service-card:hover .service-icon {
   background: var(--accent-strong);
+}
+
+/* Hidden ARG link: the heart icon on the Personal Touch card. */
+.service-icon--secret {
+  cursor: pointer;
+}
+
+.service-icon--secret.is-complete,
+.service-card:hover .service-icon--secret.is-complete {
+  background: var(--accent-strong);
+  color: #fff;
 }
 
 .service-icon svg {
@@ -751,11 +762,6 @@ html.particle-titles-loading .player-bar .player-track,
   text-transform: uppercase;
 }
 
-/* Hidden ARG link: sits inside a service heading, styled as plain text. */
-.secret-link {
-  color: inherit;
-  text-decoration: none;
-}
 
 .service-card p {
   color: var(--muted);
@@ -2944,6 +2950,12 @@ html[data-theme="dark"] .contact-icon {
 html[data-theme="dark"] .brand:hover .brand-mark,
 html[data-theme="dark"] .service-card:hover .service-icon {
   background: var(--accent);
+}
+
+html[data-theme="dark"] .service-icon--secret.is-complete,
+html[data-theme="dark"] .service-card:hover .service-icon--secret.is-complete {
+  background: #fff;
+  color: #0b0b0c;
 }
 
 html[data-theme="dark"] .skip-link {

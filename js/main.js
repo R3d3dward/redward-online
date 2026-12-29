@@ -343,6 +343,39 @@
     });
   };
 
+  const EXTRACT_STORAGE_KEY = "redward-extract-v1";
+  const EXTRACT_COMPLETE_KEY = "redward-extract-complete";
+  const EXTRACT_PACKET_IDS = [
+    "sysadmin",
+    "worm",
+    "rootkit",
+    "corpai",
+    "keyA",
+    "keyB",
+    "payloadA",
+    "payloadB",
+  ];
+
+  const isExtractComplete = () => {
+    try {
+      if (localStorage.getItem(EXTRACT_COMPLETE_KEY) === "1") return true;
+      const raw = localStorage.getItem(EXTRACT_STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.dest)) return false;
+      const dest = new Set(data.dest);
+      return EXTRACT_PACKET_IDS.every((id) => dest.has(id));
+    } catch (error) {
+      return false;
+    }
+  };
+
+  const initSecretIcon = () => {
+    const icon = document.querySelector("[data-secret-icon]");
+    if (!icon) return;
+    icon.classList.toggle("is-complete", isExtractComplete());
+  };
+
   const initPage = () => {
     initSkillsSort();
     initWorksFilter();
@@ -350,6 +383,7 @@
     initLightbox();
     initTestimonialCarousel();
     initTheme();
+    initSecretIcon();
   };
 
   const META_SELECTORS = [
@@ -501,5 +535,19 @@
   document.addEventListener("DOMContentLoaded", () => {
     initPage();
     initPjax();
+  });
+
+  window.addEventListener("pageshow", () => {
+    initSecretIcon();
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (
+      event.key === null ||
+      event.key === EXTRACT_COMPLETE_KEY ||
+      event.key === EXTRACT_STORAGE_KEY
+    ) {
+      initSecretIcon();
+    }
   });
 })();
