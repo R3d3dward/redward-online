@@ -111,6 +111,19 @@
   const WOBBLE_AMP_MIN = 0.04;
   const WOBBLE_AMP_GAIN = 0.22;
 
+  // Multi-source photos (data-particle-srcs) cycle through the list
+  // automatically: a wave or Voronoi front sweeps across the grid, new image
+  // dots fade in while the outgoing image's dots linger and fade out.
+  const TRANSITION_INTERVAL = 10; // seconds between transition starts
+  const TRANSITION_WAVE_DURATION = 2.4; // seconds
+  const TRANSITION_VORONOI_DURATION = 2.6; // seconds
+  const TRANSITION_FADE_IN = 0.08; // progress fraction for incoming dots
+  const TRANSITION_FADE_OUT = 0.22; // progress fraction for lingering dots
+  const TRANSITION_THRESHOLD_MAX = 1 - TRANSITION_FADE_OUT;
+  const TRANSITION_SITE_COUNT = 6;
+  const TRANSITION_INTERVAL_JITTER = 1.5; // +/- seconds around the interval
+  const TRANSITION_PREPARE_LEAD = 2.5; // seconds before a transition to sample the next photo
+
   const DARK_FILL = "rgb(255, 132, 114)";
   const LIGHT_FILL = "rgb(11, 11, 12)";
 
@@ -127,6 +140,18 @@
   const hash = (value) => {
     const x = Math.sin(value * 127.1 + 311.7) * 43758.5453123;
     return x - Math.floor(x);
+  };
+
+  const createRandom = (seed) => {
+    let state = (seed >>> 0) || 0x9e3779b9;
+    return () => {
+      state ^= state << 13;
+      state >>>= 0;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      state >>>= 0;
+      return state / 4294967296;
+    };
   };
 
   const smoothstep01 = (value) => {
@@ -400,20 +425,13 @@
     return { tone, alpha, preferInk, cutout, edgeFade };
   };
 
-  // Build all per-dot arrays for the current theme and canvas size.
-  const deriveRecord = (record) => {
-    const canvas = record.canvas;
-    const sample = record.sample;
-    if (!sample) return;
-
-    const cols = record.cols;
-    const rows = record.rows;
+  // Build all per-dot arrays for one sampled image, theme and canvas size.
+  // Split out from the record so a transition can keep outgoing and incoming
+  // dot sets side by side on the same grid.
+  const deriveArrays = (sample, cols, rows, cssWidth, cssHeight, dark) => {
     const count = cols * rows;
-    const dark = isDark();
     const darkInk = dark && sample.preferInk;
     const gamma = dark ? DARK_GAMMA : LIGHT_GAMMA;
-    const cssWidth = record.cssWidth;
-    const cssHeight = record.cssHeight;
 
     const pitchX = cssWidth / cols;
     const pitchY = cssHeight / rows;
@@ -499,24 +517,70 @@
       }
     }
 
+    return {
+      dotSize,
+      alphaBase,
+      rise,
+      lifetime,
+      invLifetime,
+      lifeOffset,
+      zTarget,
+      offsetX,
+      offsetY,
+      depthSin,
+      depthCos,
+      wobbleAmp,
+      wobbleSin,
+      wobbleCos,
+      pitch: basePitch,
+    };
+  };
+
+  // Build the active dot arrays for the current theme and canvas size, and
+  // re-derive the incoming set when a photo transition is in flight.
+  const deriveRecord = (record) => {
+    const canvas = record.canvas;
+    const source = record.sources[record.activeIndex];
+    const sample = source && source.sample;
+    if (!sample) return;
+
+    const cols = record.cols;
+    const rows = record.rows;
+    const count = cols * rows;
+    const dark = isDark();
+    const derived = deriveArrays(
+      sample,
+      cols,
+      rows,
+      record.cssWidth,
+      record.cssHeight,
+      dark
+    );
+    source.derived = derived;
+    record.sample = sample;
+    record.derived = derived;
     record.dark = dark;
     record.count = count;
-    record.pitch = basePitch;
+    record.pitch = derived.pitch;
     canvas.dataset.particleCutout = sample.cutout ? "true" : "false";
-    record.dotSize = dotSize;
-    record.alphaBase = alphaBase;
-    record.rise = rise;
-    record.lifetime = lifetime;
-    record.invLifetime = invLifetime;
-    record.lifeOffset = lifeOffset;
-    record.zTarget = zTarget;
-    record.offsetX = offsetX;
-    record.offsetY = offsetY;
-    record.depthSin = depthSin;
-    record.depthCos = depthCos;
-    record.wobbleAmp = wobbleAmp;
-    record.wobbleSin = wobbleSin;
-    record.wobbleCos = wobbleCos;
+
+    if (record.transition) {
+      const incomingSource = record.sources[record.transition.toIndex];
+      if (incomingSource && incomingSource.sample) {
+        const incomingDerived = deriveArrays(
+          incomingSource.sample,
+          cols,
+          rows,
+          record.cssWidth,
+          record.cssHeight,
+          dark
+        );
+        incomingSource.derived = incomingDerived;
+        record.transition.incomingDerived = incomingDerived;
+      } else {
+        record.transition = null;
+      }
+    }
   };
 
   const ensureLayers = (record) => {
@@ -566,10 +630,28 @@
     const cols = Math.max(1, Math.round(cssWidth / pitch));
     const rows = Math.max(1, Math.round(cssHeight / pitch));
 
-    if (!record.sample || record.cols !== cols || record.rows !== rows) {
-      const sample = sampleImage(record.image, cols, rows);
+    const source = record.sources[record.activeIndex];
+    if (!source || !source.image) return false;
+    if (
+      !source.sample ||
+      source.sampleCols !== cols ||
+      source.sampleRows !== rows
+    ) {
+      const sample = sampleImage(source.image, cols, rows);
       if (!sample) return false;
-      record.sample = sample;
+      source.sample = sample;
+      source.sampleCols = cols;
+      source.sampleRows = rows;
+      source.derived = null;
+    }
+    // Other sources were sampled for the previous grid; resample lazily.
+    for (let i = 0; i < record.sources.length; i++) {
+      const entry = record.sources[i];
+      if (entry === source) continue;
+      entry.sample = null;
+      entry.sampleCols = 0;
+      entry.sampleRows = 0;
+      entry.derived = null;
     }
 
     record.cssWidth = cssWidth;
@@ -579,6 +661,9 @@
     record.rows = rows;
     record.bufferWidth = bufferWidth;
     record.bufferHeight = bufferHeight;
+    record.transition = null;
+    record.nextTransitionAt = 0;
+    record.nextSourceIndex = -1;
 
     const context = canvas.getContext("2d");
     if (!context) return false;
@@ -625,8 +710,9 @@
     ["a_depth", 2],
     ["a_wobbleAmp", 1],
     ["a_wobble", 2],
+    ["a_threshold", 1],
   ];
-  const GL_STRIDE_FLOATS = 13;
+  const GL_STRIDE_FLOATS = 14;
 
   const GL_VERTEX_SHADER = [
     "precision highp float;",
@@ -640,6 +726,7 @@
     "attribute vec2 a_depth;",
     "attribute float a_wobbleAmp;",
     "attribute vec2 a_wobble;",
+    "attribute float a_threshold;",
     "uniform vec2 u_center;",
     "uniform vec2 u_size;",
     "uniform float u_dpr;",
@@ -652,6 +739,10 @@
     "uniform float u_depthParallax;",
     "uniform float u_fadeIn;",
     "uniform float u_fadeOut;",
+    "uniform float u_transitionMode;",
+    "uniform float u_transitionProgress;",
+    "uniform float u_transitionFadeIn;",
+    "uniform float u_transitionFadeOut;",
     "varying float v_alpha;",
     "void main() {",
     "  bool animated = u_static < 0.5;",
@@ -682,14 +773,25 @@
     "  float xCss = u_center.x + a_offset.x * persp + wobble * a_wobbleAmp;",
     "  float yCss = u_center.y + a_offset.y * persp + (animated ? (0.5 - progress) * a_rise : 0.0);",
     "  float depthFade = 0.88 + 0.12 * (z * 0.5 + 0.5);",
-    "  float alpha = min(1.0, a_alpha * lifeAlpha * depthFade);",
+    "  float transitionAlpha = 1.0;",
+    "  if (u_transitionMode > 0.5) {",
+    "    float local = u_transitionProgress - a_threshold;",
+    "    if (u_transitionMode < 1.5) {",
+    "      float outT = clamp(1.0 - local / u_transitionFadeOut, 0.0, 1.0);",
+    "      transitionAlpha = outT * outT * (3.0 - 2.0 * outT);",
+    "    } else {",
+    "      float inT = clamp(local / u_transitionFadeIn, 0.0, 1.0);",
+    "      transitionAlpha = inT * inT * (3.0 - 2.0 * inT);",
+    "    }",
+    "  }",
+    "  float alpha = min(1.0, a_alpha * lifeAlpha * depthFade * transitionAlpha);",
     "  float xDev = xCss * u_dpr;",
     "  float yDev = yCss * u_dpr;",
     "  float sizeDev = max(0.6, a_size * sizeScale * u_dpr);",
     "  float halfDev = sizeDev * 0.5;",
     "  float widthDev = u_size.x * u_dpr;",
     "  float heightDev = u_size.y * u_dpr;",
-    "  if (alpha <= 0.005 || lifeAlpha <= 0.01 ||",
+    "  if (alpha <= 0.005 || lifeAlpha <= 0.01 || transitionAlpha <= 0.004 ||",
     "      xDev - halfDev < 0.0 || yDev - halfDev < 0.0 ||",
     "      xDev + halfDev > widthDev || yDev + halfDev > heightDev) {",
     "    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);",
@@ -842,6 +944,10 @@
         "u_depthParallax",
         "u_fadeIn",
         "u_fadeOut",
+        "u_transitionMode",
+        "u_transitionProgress",
+        "u_transitionFadeIn",
+        "u_transitionFadeOut",
         "u_color",
       ].forEach((name) => {
         particleLoc[name] = gl.getUniformLocation(particleProgram, name);
@@ -886,6 +992,8 @@
     record.gl = {
       buffer,
       count: 0,
+      incomingBuffer: null,
+      incomingCount: 0,
       layer: null,
       bloom: null,
       bloomAlpha: BLOOM_ALPHA,
@@ -893,12 +1001,8 @@
     return true;
   };
 
-  const buildGlAttributes = (record) => {
-    const glData = record.gl;
-    if (!glData) return;
-    const gl = sharedGl.gl;
-    const count = record.count;
-    const dotSize = record.dotSize;
+  const buildGlAttributesFor = (gl, buffer, derived, count, thresholds) => {
+    const dotSize = derived.dotSize;
     let visible = 0;
     for (let i = 0; i < count; i++) {
       if (dotSize[i] > 0) visible++;
@@ -908,33 +1012,77 @@
     for (let i = 0; i < count; i++) {
       const size = dotSize[i];
       if (size <= 0) continue;
-      data[o++] = record.offsetX[i];
-      data[o++] = record.offsetY[i];
+      data[o++] = derived.offsetX[i];
+      data[o++] = derived.offsetY[i];
       data[o++] = size;
-      data[o++] = record.alphaBase[i];
-      data[o++] = record.rise[i];
-      data[o++] = record.lifetime[i];
-      data[o++] = record.lifeOffset[i];
-      data[o++] = record.zTarget[i];
-      data[o++] = record.depthSin[i];
-      data[o++] = record.depthCos[i];
-      data[o++] = record.wobbleAmp[i];
-      data[o++] = record.wobbleSin[i];
-      data[o++] = record.wobbleCos[i];
+      data[o++] = derived.alphaBase[i];
+      data[o++] = derived.rise[i];
+      data[o++] = derived.lifetime[i];
+      data[o++] = derived.lifeOffset[i];
+      data[o++] = derived.zTarget[i];
+      data[o++] = derived.depthSin[i];
+      data[o++] = derived.depthCos[i];
+      data[o++] = derived.wobbleAmp[i];
+      data[o++] = derived.wobbleSin[i];
+      data[o++] = derived.wobbleCos[i];
+      data[o++] = thresholds ? thresholds[i] : 0;
     }
-    glData.count = visible;
-    gl.bindBuffer(gl.ARRAY_BUFFER, glData.buffer);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    return visible;
+  };
+
+  const buildGlAttributes = (record) => {
+    const glData = record.gl;
+    if (!glData || !record.derived) return;
+    const gl = sharedGl.gl;
+    if (!gl) return;
+    const transition = record.transition;
+    const thresholds = transition ? transition.thresholds : null;
+    glData.count = buildGlAttributesFor(
+      gl,
+      glData.buffer,
+      record.derived,
+      record.count,
+      thresholds
+    );
+    if (transition && transition.incomingDerived) {
+      if (!glData.incomingBuffer) {
+        glData.incomingBuffer = gl.createBuffer();
+      }
+      if (glData.incomingBuffer) {
+        glData.incomingCount = buildGlAttributesFor(
+          gl,
+          glData.incomingBuffer,
+          transition.incomingDerived,
+          record.count,
+          thresholds
+        );
+      } else {
+        glData.incomingCount = 0;
+      }
+    } else {
+      glData.incomingCount = 0;
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
   };
 
-  const drawFrameGl = (record, timeSeconds, staticMode) => {
+  const drawFrameGl = (record, timeSeconds, staticMode, phase) => {
     const canvas = record.canvas;
     const context = record.context;
     const glData = record.gl;
     const gl = sharedGl.gl;
     if (!context) return;
-    if (!glData || !gl || !glData.count || (gl.isContextLost && gl.isContextLost())) {
+    const hasActive = Boolean(glData && glData.count > 0);
+    const hasIncoming = Boolean(
+      phase && glData && glData.incomingBuffer && glData.incomingCount > 0
+    );
+    if (
+      !glData ||
+      !gl ||
+      (!hasActive && !hasIncoming) ||
+      (gl.isContextLost && gl.isContextLost())
+    ) {
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.clearRect(0, 0, canvas.width, canvas.height);
       return;
@@ -965,7 +1113,10 @@
       glData.bloom = bloom;
     }
 
-    const drawPoints = () => {
+    const transitionProgress = phase ? phase.progress : 0;
+    const outgoingMode = phase ? 1 : 0;
+    const drawPoints = (buffer, count, mode, progress) => {
+      if (!count) return;
       const loc = sharedGl.particleLoc;
       gl.useProgram(sharedGl.particleProgram);
       gl.uniform2f(loc.u_center, record.cssWidth / 2, record.cssHeight / 2);
@@ -980,9 +1131,13 @@
       gl.uniform1f(loc.u_depthParallax, DEPTH_PARALLAX);
       gl.uniform1f(loc.u_fadeIn, FADE_IN_RATIO);
       gl.uniform1f(loc.u_fadeOut, FADE_OUT_RATIO);
+      gl.uniform1f(loc.u_transitionMode, mode);
+      gl.uniform1f(loc.u_transitionProgress, progress);
+      gl.uniform1f(loc.u_transitionFadeIn, TRANSITION_FADE_IN);
+      gl.uniform1f(loc.u_transitionFadeOut, TRANSITION_FADE_OUT);
       if (dark) gl.uniform3f(loc.u_color, 255 / 255, 132 / 255, 114 / 255);
       else gl.uniform3f(loc.u_color, 11 / 255, 11 / 255, 12 / 255);
-      gl.bindBuffer(gl.ARRAY_BUFFER, glData.buffer);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       let offset = 0;
       for (let i = 0; i < GL_ATTRIBUTES.length; i++) {
         const attrLoc = loc[GL_ATTRIBUTES[i][0]];
@@ -1000,10 +1155,21 @@
         }
         offset += size;
       }
-      gl.drawArrays(gl.POINTS, 0, glData.count);
+      gl.drawArrays(gl.POINTS, 0, count);
       for (let i = 0; i < GL_ATTRIBUTES.length; i++) {
         const attrLoc = loc[GL_ATTRIBUTES[i][0]];
         if (attrLoc >= 0) gl.disableVertexAttribArray(attrLoc);
+      }
+    };
+    const drawPointSets = () => {
+      drawPoints(glData.buffer, glData.count, outgoingMode, transitionProgress);
+      if (hasIncoming) {
+        drawPoints(
+          glData.incomingBuffer,
+          glData.incomingCount,
+          2,
+          transitionProgress
+        );
       }
     };
 
@@ -1039,7 +1205,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      drawPoints();
+      drawPointSets();
 
       blit(
         glData.layer.texture,
@@ -1066,7 +1232,7 @@
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      drawPoints();
+      drawPointSets();
     }
 
     // Present the shared GL canvas region on the record's 2D canvas.
@@ -1078,13 +1244,123 @@
     context.drawImage(sharedCanvas, 0, sourceY, width, height, 0, 0, width, height);
   };
 
+  // Draw one sampled dot set (the active photo, or one side of a transition)
+  // onto a 2D context. `mode` is 0 for a normal frame, 1 for outgoing dots and
+  // 2 for incoming dots during a transition.
+  const drawDots2D = (
+    target,
+    record,
+    derived,
+    timeSeconds,
+    staticMode,
+    mode,
+    transitionProgress,
+    thresholds,
+    depthSinT,
+    depthCosT,
+    wobbleSinT,
+    wobbleCosT
+  ) => {
+    if (!derived) return;
+    const dpr = record.dpr;
+    const width = record.bufferWidth;
+    const height = record.bufferHeight;
+    const centerX = record.cssWidth / 2;
+    const centerY = record.cssHeight / 2;
+    const count = record.cols * record.rows;
+    const {
+      dotSize,
+      alphaBase,
+      rise,
+      lifetime,
+      invLifetime,
+      lifeOffset,
+      zTarget,
+      offsetX,
+      offsetY,
+      depthSin,
+      depthCos,
+      wobbleAmp,
+      wobbleSin,
+      wobbleCos,
+    } = derived;
+
+    for (let i = 0; i < count; i++) {
+      const baseSize = dotSize[i];
+      if (baseSize === 0) continue;
+
+      let transitionAlpha = 1;
+      if (mode) {
+        const local = transitionProgress - thresholds[i];
+        if (mode === 1) {
+          let outT = 1 - local / TRANSITION_FADE_OUT;
+          if (outT <= 0) continue;
+          if (outT > 1) outT = 1;
+          transitionAlpha = outT * outT * (3 - 2 * outT);
+        } else {
+          let inT = local / TRANSITION_FADE_IN;
+          if (inT <= 0) continue;
+          if (inT > 1) inT = 1;
+          transitionAlpha = inT * inT * (3 - 2 * inT);
+        }
+        if (transitionAlpha <= 0.004) continue;
+      }
+
+      let lifeProgress = 0.5;
+      let lifeAlpha = 1;
+      if (!staticMode) {
+        const life = lifetime[i];
+        const age = (timeSeconds + lifeOffset[i]) % life;
+        lifeProgress = age * invLifetime[i];
+        let fadeIn = lifeProgress / FADE_IN_RATIO;
+        if (fadeIn > 1) fadeIn = 1;
+        let fadeOut = (1 - lifeProgress) / FADE_OUT_RATIO;
+        if (fadeOut > 1) fadeOut = 1;
+        fadeIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
+        fadeOut = fadeOut * fadeOut * (3 - 2 * fadeOut);
+        lifeAlpha = fadeIn * fadeOut;
+        if (lifeAlpha <= 0.01) continue;
+      }
+
+      // Depth map: the target z slowly oscillates within +/-10% of itself.
+      const depthWave = staticMode
+        ? 0
+        : depthSinT * depthSin[i] + depthCosT * depthCos[i];
+      const z = zTarget[i] * (1 + DEPTH_AMPLITUDE * depthWave);
+      const sizeScale = 1 + z * DEPTH_SIZE;
+      const persp = 1 + z * DEPTH_PARALLAX;
+      const wobble = staticMode ? 0 : wobbleSinT * wobbleSin[i] + wobbleCosT * wobbleCos[i];
+
+      const xCss = centerX + offsetX[i] * persp + wobble * wobbleAmp[i];
+      const yCss =
+        centerY + offsetY[i] * persp + (staticMode ? 0 : (0.5 - lifeProgress) * rise[i]);
+      const xDev = xCss * dpr;
+      const yDev = yCss * dpr;
+      const sizeDev = Math.max(0.6, baseSize * sizeScale * dpr);
+      const depthFade = 0.88 + 0.12 * (z * 0.5 + 0.5);
+
+      const alpha = alphaBase[i] * lifeAlpha * depthFade * transitionAlpha;
+      if (alpha <= 0.005) continue;
+      // Skip dots that would be sliced by the canvas boundary: outward
+      // parallax and rise can push edge dots past the frame, where a clipped
+      // square would read as a hard straight line under the feather.
+      const half = sizeDev / 2;
+      if (xDev - half < 0 || yDev - half < 0 || xDev + half > width || yDev + half > height) {
+        continue;
+      }
+      target.globalAlpha = alpha > 1 ? 1 : alpha;
+      target.fillRect(xDev - half, yDev - half, sizeDev, sizeDev);
+    }
+  };
+
   // Draw all dots for a frame. In dark mode the dots go onto a transparent
   // layer; that layer is composited over the background and a downscaled copy
   // is blended back additively as a brightness-driven bloom. Light mode draws
   // ink dots directly on the transparent canvas.
   const drawFrame = (record, timeSeconds, staticMode) => {
+    const phase = staticMode ? null : getTransitionPhase(record, timeSeconds);
     if (record.gl && sharedGl.ready) {
-      drawFrameGl(record, timeSeconds, staticMode);
+      drawFrameGl(record, timeSeconds, staticMode, phase);
       return;
     }
     const canvas = record.canvas;
@@ -1112,77 +1388,55 @@
     const depthCosT = staticMode ? 1 : Math.cos(timeSeconds * DEPTH_SPEED);
     const wobbleSinT = staticMode ? 0 : Math.sin(timeSeconds * WOBBLE_SPEED);
     const wobbleCosT = staticMode ? 1 : Math.cos(timeSeconds * WOBBLE_SPEED);
-    const centerX = record.cssWidth / 2;
-    const centerY = record.cssHeight / 2;
-
-    const dotSize = record.dotSize;
-    const alphaBase = record.alphaBase;
-    const rise = record.rise;
-    const lifetime = record.lifetime;
-    const invLifetime = record.invLifetime;
-    const lifeOffset = record.lifeOffset;
-    const zTarget = record.zTarget;
-    const offsetX = record.offsetX;
-    const offsetY = record.offsetY;
-    const depthSin = record.depthSin;
-    const depthCos = record.depthCos;
-    const wobbleAmp = record.wobbleAmp;
-    const wobbleSin = record.wobbleSin;
-    const wobbleCos = record.wobbleCos;
-    const count = record.count;
 
     if (!staticMode) {
       timeSeconds = timeSeconds % 3600; // keep modulo math well-conditioned
     }
 
-    for (let i = 0; i < count; i++) {
-      const baseSize = dotSize[i];
-      if (baseSize === 0) continue;
-
-      let progress = 0.5;
-      let lifeAlpha = 1;
-      if (!staticMode) {
-        const life = lifetime[i];
-        const age = (timeSeconds + lifeOffset[i]) % life;
-        progress = age * invLifetime[i];
-        let fadeIn = progress / FADE_IN_RATIO;
-        if (fadeIn > 1) fadeIn = 1;
-        let fadeOut = (1 - progress) / FADE_OUT_RATIO;
-        if (fadeOut > 1) fadeOut = 1;
-        fadeIn = fadeIn * fadeIn * (3 - 2 * fadeIn);
-        fadeOut = fadeOut * fadeOut * (3 - 2 * fadeOut);
-        lifeAlpha = fadeIn * fadeOut;
-        if (lifeAlpha <= 0.01) continue;
-      }
-
-      // Depth map: the target z slowly oscillates within +/-10% of itself.
-      const depthWave = staticMode
-        ? 0
-        : depthSinT * depthSin[i] + depthCosT * depthCos[i];
-      const z = zTarget[i] * (1 + DEPTH_AMPLITUDE * depthWave);
-      const sizeScale = 1 + z * DEPTH_SIZE;
-      const persp = 1 + z * DEPTH_PARALLAX;
-      const wobble = staticMode ? 0 : wobbleSinT * wobbleSin[i] + wobbleCosT * wobbleCos[i];
-
-      const xCss = centerX + offsetX[i] * persp + wobble * wobbleAmp[i];
-      const yCss =
-        centerY + offsetY[i] * persp + (staticMode ? 0 : (0.5 - progress) * rise[i]);
-      const xDev = xCss * dpr;
-      const yDev = yCss * dpr;
-      const sizeDev = Math.max(0.6, baseSize * sizeScale * dpr);
-      const depthFade = 0.88 + 0.12 * (z * 0.5 + 0.5);
-
-      const alpha = alphaBase[i] * lifeAlpha * depthFade;
-      if (alpha <= 0.005) continue;
-      // Skip dots that would be sliced by the canvas boundary: outward
-      // parallax and rise can push edge dots past the frame, where a clipped
-      // square would read as a hard straight line under the feather.
-      const half = sizeDev / 2;
-      if (xDev - half < 0 || yDev - half < 0 || xDev + half > width || yDev + half > height) {
-        continue;
-      }
-      target.globalAlpha = alpha > 1 ? 1 : alpha;
-      target.fillRect(xDev - half, yDev - half, sizeDev, sizeDev);
+    if (phase && record.transition && record.transition.incomingDerived) {
+      drawDots2D(
+        target,
+        record,
+        record.derived,
+        timeSeconds,
+        false,
+        1,
+        phase.progress,
+        phase.thresholds,
+        depthSinT,
+        depthCosT,
+        wobbleSinT,
+        wobbleCosT
+      );
+      drawDots2D(
+        target,
+        record,
+        record.transition.incomingDerived,
+        timeSeconds,
+        false,
+        2,
+        phase.progress,
+        phase.thresholds,
+        depthSinT,
+        depthCosT,
+        wobbleSinT,
+        wobbleCosT
+      );
+    } else {
+      drawDots2D(
+        target,
+        record,
+        record.derived,
+        timeSeconds,
+        staticMode,
+        0,
+        0,
+        null,
+        depthSinT,
+        depthCosT,
+        wobbleSinT,
+        wobbleCosT
+      );
     }
 
     target.globalAlpha = 1;
@@ -1229,6 +1483,256 @@
     if (record.context) drawFrame(record, now / 1000, false);
   };
 
+  // ---------- multi-source photo transitions ----------
+
+  const transitionDelay = () =>
+    TRANSITION_INTERVAL + (Math.random() * 2 - 1) * TRANSITION_INTERVAL_JITTER;
+
+  // Precompute the per-cell front threshold on the shared dot lattice: a wave
+  // sweeping across the photo, or the nearest of several Voronoi sites with
+  // staggered start delays. Thresholds are capped at TRANSITION_THRESHOLD_MAX
+  // so the outgoing dots finish fading before progress reaches 1.
+  const buildTransitionThresholds = (record, pattern) => {
+    const cols = record.cols;
+    const rows = record.rows;
+    const count = cols * rows;
+    const raw = new Float32Array(count);
+    const colSpan = Math.max(1, cols - 1);
+    const rowSpan = Math.max(1, rows - 1);
+    let minRaw = Infinity;
+    let maxRaw = -Infinity;
+
+    if (pattern === "voronoi") {
+      const prng = createRandom(
+        (record.seed ^ Math.imul(record.transitionCount + 1, 0x9e3779b1)) >>> 0
+      );
+      const siteCount = TRANSITION_SITE_COUNT;
+      const delays = [];
+      for (let i = 0; i < siteCount; i++) delays.push(i);
+      for (let i = delays.length - 1; i > 0; i--) {
+        const swap = Math.floor(prng() * (i + 1));
+        const temp = delays[i];
+        delays[i] = delays[swap];
+        delays[swap] = temp;
+      }
+      const sites = [];
+      for (let i = 0; i < siteCount; i++) {
+        sites.push({
+          x: prng(),
+          y: prng(),
+          delay: ((delays[i] + prng() * 0.7) / siteCount) * 0.7,
+        });
+      }
+      const aspect = rows / cols;
+      for (let row = 0; row < rows; row++) {
+        const v = row / rowSpan;
+        for (let col = 0; col < cols; col++) {
+          const u = col / colSpan;
+          let best = Infinity;
+          let nearest = sites[0];
+          for (let s = 0; s < sites.length; s++) {
+            const site = sites[s];
+            const dx = u - site.x;
+            const dy = (v - site.y) * aspect;
+            const distance = dx * dx + dy * dy;
+            if (distance < best) {
+              best = distance;
+              nearest = site;
+            }
+          }
+          const value = nearest.delay + Math.sqrt(best) * 0.3;
+          const index = row * cols + col;
+          raw[index] = value;
+          if (value < minRaw) minRaw = value;
+          if (value > maxRaw) maxRaw = value;
+        }
+      }
+    } else {
+      const seedPhase = hash(record.transitionCount * 12.713 + 4.37) * TAU;
+      const direction = record.transitionCount % 2 === 0 ? 1 : -1;
+      for (let row = 0; row < rows; row++) {
+        const v = row / rowSpan;
+        for (let col = 0; col < cols; col++) {
+          const u = col / colSpan;
+          const uu = direction > 0 ? u : 1 - u;
+          const value =
+            uu * 0.82 +
+            v * 0.18 +
+            0.1 * Math.sin(v * 6.2 + seedPhase) +
+            0.065 * Math.sin(uu * 9.6 - v * 3.7 + seedPhase * 1.9);
+          const index = row * cols + col;
+          raw[index] = value;
+          if (value < minRaw) minRaw = value;
+          if (value > maxRaw) maxRaw = value;
+        }
+      }
+    }
+
+    const inv = maxRaw - minRaw > 1e-6 ? 1 / (maxRaw - minRaw) : 0;
+    const thresholds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const normalized = (raw[i] - minRaw) * inv;
+      const jitter = (hash(i * 1.37 + (record.transitionCount + 1) * 5.17) - 0.5) * 0.08;
+      thresholds[i] = clamp(
+        (normalized * 0.94 + 0.03 + jitter) * TRANSITION_THRESHOLD_MAX,
+        0,
+        TRANSITION_THRESHOLD_MAX
+      );
+    }
+    return thresholds;
+  };
+
+  const ensureSourceSample = (record, index) => {
+    const entry = record.sources[index];
+    if (!entry || !entry.image) return false;
+    if (
+      entry.sample &&
+      entry.sampleCols === record.cols &&
+      entry.sampleRows === record.rows
+    ) {
+      return true;
+    }
+    const sample = sampleImage(entry.image, record.cols, record.rows);
+    if (!sample) return false;
+    entry.sample = sample;
+    entry.sampleCols = record.cols;
+    entry.sampleRows = record.rows;
+    entry.derived = null;
+    return true;
+  };
+
+  const chooseNextSourceIndex = (record) => {
+    const pool = [];
+    for (let i = 0; i < record.sources.length; i++) {
+      if (i !== record.activeIndex && record.sources[i].image) pool.push(i);
+    }
+    if (!pool.length) return -1;
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  const prepareNextSource = (record) => {
+    let index = record.nextSourceIndex;
+    if (index < 0 || index === record.activeIndex || !record.sources[index]) {
+      index = chooseNextSourceIndex(record);
+      record.nextSourceIndex = index;
+    }
+    if (index >= 0) ensureSourceSample(record, index);
+  };
+
+  const beginTransition = (record, nowSeconds) => {
+    if (record.sources.length < 2) return;
+    let nextIndex = record.nextSourceIndex;
+    if (nextIndex < 0 || nextIndex === record.activeIndex || !record.sources[nextIndex]) {
+      nextIndex = chooseNextSourceIndex(record);
+    }
+    if (nextIndex < 0 || !ensureSourceSample(record, nextIndex)) {
+      record.nextSourceIndex = -1;
+      record.nextTransitionAt = nowSeconds + transitionDelay();
+      return;
+    }
+    record.nextSourceIndex = -1;
+    const pattern = record.transitionCount % 2 === 0 ? "wave" : "voronoi";
+    const duration =
+      pattern === "voronoi" ? TRANSITION_VORONOI_DURATION : TRANSITION_WAVE_DURATION;
+    const thresholds = buildTransitionThresholds(record, pattern);
+    const entry = record.sources[nextIndex];
+    // Derive against the current geometry and theme: a prepped preview may
+    // have been built for the other theme.
+    const incomingDerived = deriveArrays(
+      entry.sample,
+      record.cols,
+      record.rows,
+      record.cssWidth,
+      record.cssHeight,
+      isDark()
+    );
+    entry.derived = incomingDerived;
+    record.transition = {
+      fromIndex: record.activeIndex,
+      toIndex: nextIndex,
+      pattern,
+      startTime: nowSeconds,
+      duration,
+      thresholds,
+      incomingDerived,
+    };
+    record.transitionCount += 1;
+    if (record.gl && sharedGl.ready) buildGlAttributes(record);
+  };
+
+  const finishTransition = (record, nowSeconds) => {
+    const transition = record.transition;
+    if (!transition) return;
+    const previous = record.sources[record.activeIndex];
+    const source = record.sources[transition.toIndex];
+    record.transition = null;
+    record.activeIndex = transition.toIndex;
+    record.nextSourceIndex = -1;
+    if (source) {
+      source.derived = source.derived || transition.incomingDerived;
+      record.sample = source.sample;
+      record.derived = source.derived;
+      record.canvas.dataset.particleCutout =
+        source.sample && source.sample.cutout ? "true" : "false";
+    }
+    if (previous && previous !== source) previous.derived = null;
+    if (record.gl) {
+      const gl = sharedGl.gl;
+      if (gl && record.gl.incomingBuffer && record.gl.incomingCount > 0) {
+        if (record.gl.buffer) gl.deleteBuffer(record.gl.buffer);
+        record.gl.buffer = record.gl.incomingBuffer;
+        record.gl.count = record.gl.incomingCount;
+      } else {
+        if (gl && record.gl.incomingBuffer) gl.deleteBuffer(record.gl.incomingBuffer);
+        record.gl.incomingBuffer = null;
+        record.gl.incomingCount = 0;
+        // Rebuild in case the incoming set has no visible dots (e.g. a
+        // uniform white photo in light mode) and the old buffer held the
+        // outgoing dots.
+        if (gl) buildGlAttributes(record);
+      }
+      record.gl.incomingBuffer = null;
+      record.gl.incomingCount = 0;
+    }
+    record.nextTransitionAt = nowSeconds + transitionDelay();
+  };
+
+  const cancelTransition = (record) => {
+    if (!record.transition) return;
+    record.transition = null;
+    record.nextSourceIndex = -1;
+    if (record.gl) record.gl.incomingCount = 0;
+  };
+
+  const updateTransition = (record, nowSeconds) => {
+    if (record.sources.length < 2) return;
+    if (record.transition) {
+      if (nowSeconds - record.transition.startTime >= record.transition.duration) {
+        finishTransition(record, nowSeconds);
+      }
+      return;
+    }
+    if (!record.nextTransitionAt) {
+      record.nextTransitionAt = nowSeconds + transitionDelay();
+      return;
+    }
+    if (nowSeconds >= record.nextTransitionAt) {
+      beginTransition(record, nowSeconds);
+      return;
+    }
+    if (nowSeconds >= record.nextTransitionAt - TRANSITION_PREPARE_LEAD) {
+      prepareNextSource(record);
+    }
+  };
+
+  const getTransitionPhase = (record, timeSeconds) => {
+    const transition = record.transition;
+    if (!transition || !transition.incomingDerived) return null;
+    let progress = (timeSeconds - transition.startTime) / transition.duration;
+    if (!isFinite(progress) || progress < 0) progress = 0;
+    return { thresholds: transition.thresholds, progress };
+  };
+
   const anyVisibleRecord = () => {
     let found = false;
     instances.forEach((record) => {
@@ -1250,10 +1754,12 @@
     }
     lastDrawTime = now;
     let anyVisible = false;
+    const nowSeconds = now / 1000;
     instances.forEach((record) => {
       if (!record.canvas.isConnected || !record.visible || !record.context) return;
       anyVisible = true;
-      drawFrame(record, now / 1000, false);
+      updateTransition(record, nowSeconds);
+      drawFrame(record, nowSeconds, false);
     });
     if (anyVisible) {
       rafId = window.requestAnimationFrame(frame);
@@ -1341,19 +1847,65 @@
     }
   };
 
+  // Load the remaining photos in a multi-source image off-DOM so the canvas
+  // can cycle through them. They join the record as they arrive; failures are
+  // silently skipped.
+  const loadRemainingSources = (record, candidates, activeSrc) => {
+    candidates.forEach((src) => {
+      if (src === activeSrc) return;
+      if (record.sources.some((entry) => entry.src === src)) return;
+      const loader = new Image();
+      loader.decoding = "async";
+      const accept = () => {
+        if (!loader.naturalWidth) return;
+        if (!record.canvas.isConnected) return;
+        if (record.sources.some((entry) => entry.src === src)) return;
+        record.sources.push({
+          src,
+          image: loader,
+          sample: null,
+          sampleCols: 0,
+          sampleRows: 0,
+          derived: null,
+        });
+        ensureLoop();
+      };
+      loader.addEventListener("load", accept, { once: true });
+      loader.addEventListener("error", () => {}, { once: true });
+      loader.src = src;
+    });
+  };
+
   const enhanceImage = (image) => {
     if (!image || image.dataset.particleState) return;
     image.dataset.particleState = "pending";
 
     // The real bitmap is never attached to the DOM, so the browser cannot
     // paint it: it is loaded off-DOM purely to sample the halftone canvas.
-    // data-particle-src gives one source; data-particle-srcs picks at random.
+    // data-particle-src gives one source; data-particle-srcs holds a rotation
+    // of sources that the canvas cycles through with particle transitions.
     const listedSource = (image.dataset.particleSrc || "").trim();
-    const randomSources = (image.dataset.particleSrcs || "")
+    const randomSources = [];
+    (image.dataset.particleSrcs || "")
       .split(",")
-      .map((value) => value.trim())
-      .filter(Boolean);
+      .forEach((value) => {
+        const trimmed = value.trim();
+        if (trimmed && randomSources.indexOf(trimmed) === -1) {
+          randomSources.push(trimmed);
+        }
+      });
     const currentSrc = image.getAttribute("src") || "";
+    const candidateSources = [];
+    if (randomSources.length > 1) {
+      randomSources.forEach((src) => candidateSources.push(src));
+      if (listedSource && candidateSources.indexOf(listedSource) === -1) {
+        candidateSources.push(listedSource);
+      }
+    } else if (randomSources.length === 1) {
+      candidateSources.push(randomSources[0]);
+    } else if (listedSource) {
+      candidateSources.push(listedSource);
+    }
     let source = listedSource;
     if (randomSources.length > 1) {
       source = randomSources[Math.floor(Math.random() * randomSources.length)];
@@ -1365,6 +1917,7 @@
       delete image.dataset.particleState;
       return;
     }
+    if (candidateSources.indexOf(source) === -1) candidateSources.push(source);
     const hasExplicitSource = Boolean(listedSource || randomSources.length);
 
     const loader = new Image();
@@ -1389,10 +1942,25 @@
         canvas.setAttribute("aria-hidden", "true");
       }
 
-      const record = {
-        canvas,
+      const firstSource = {
+        src: source,
         image: loader,
         sample: null,
+        sampleCols: 0,
+        sampleRows: 0,
+        derived: null,
+      };
+      const record = {
+        canvas,
+        sources: [firstSource],
+        activeIndex: 0,
+        derived: null,
+        sample: null,
+        transition: null,
+        nextTransitionAt: 0,
+        nextSourceIndex: -1,
+        transitionCount: 0,
+        seed: Math.floor(Math.random() * 0xffffffff) >>> 0,
         context: null,
         layer: null,
         layerContext: null,
@@ -1435,6 +2003,10 @@
       if (reducedMotion || !record.visible) drawStatic(record);
       else drawAnimated(record, performance.now());
       ensureLoop();
+
+      if (candidateSources.length > 1) {
+        loadRemainingSources(record, candidateSources, source);
+      }
     };
 
     loader.addEventListener(
@@ -1462,10 +2034,12 @@
         rafId = 0;
       }
       instances.forEach((record) => {
+        cancelTransition(record);
         if (record.canvas.isConnected && record.context) drawStatic(record);
       });
     } else {
       instances.forEach((record) => {
+        record.nextTransitionAt = 0;
         if (record.canvas.isConnected && record.visible && record.context) {
           drawAnimated(record, performance.now());
         }
