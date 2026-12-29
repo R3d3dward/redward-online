@@ -18,12 +18,14 @@
    GlyphTemplate:
      { codepoint, char, advance, bounds:{x,y,w,h}, particleCount,
        u: Float32Array, v: Float32Array, weight: Float32Array,
-       seed: Float32Array, slot: Uint16Array }
+       seed: Float32Array, slot: Uint16Array,
+       coverage: Float32Array, slotIndex: Int16Array }
 
    ParticleTextLayout:
      { count, x, y, weight, seed, accent, slot, charIndex,
-       lines:[{ text, x, y, width }], width, height, baseline,
-       boxWidth, boxHeight, fontSize, lineHeight, text }
+       lines:[{ text, x, y, width, startIndex }],
+       placements:[{ charIndex, char, penX, baseline, accent, lineIndex }],
+       width, height, baseline, boxWidth, boxHeight, fontSize, lineHeight, text }
 
    MorphPlan:
      { count, fromX, fromY, toX, toY, weightFrom, weightTo, accent,
@@ -48,7 +50,7 @@
     xMax: 1.52,
     yMin: -1.12,
     yMax: 0.36,
-    threshold: 0.12,
+    threshold: 0.08,
   };
 
   const FONT_SAMPLE =
@@ -151,6 +153,10 @@
     };
 
     const glyphs = new Map();
+    const slotCount = cols * rows;
+    const blankCoverage = new Float32Array(slotCount);
+    const blankSlotIndex = new Int16Array(slotCount);
+    blankSlotIndex.fill(-1);
 
     const rasterizeGlyph = (char) => {
       const codepoint = char.codePointAt(0);
@@ -168,6 +174,8 @@
           weight: EMPTY_F32,
           seed: EMPTY_F32,
           slot: EMPTY_U16,
+          coverage: blankCoverage,
+          slotIndex: blankSlotIndex,
         };
       }
 
@@ -180,6 +188,9 @@
       const weights = [];
       const seeds = [];
       const slots = [];
+      const coverageGrid = new Float32Array(slotCount);
+      const slotIndex = new Int16Array(slotCount);
+      slotIndex.fill(-1);
       let minU = Infinity;
       let maxU = -Infinity;
       let minV = Infinity;
@@ -210,14 +221,16 @@
 
           const area = (x1 - x0) * (y1 - y0);
           const coverage = sum / (area * 255);
+          const slot = row * cols + col;
+          if (coverage > 0) coverageGrid[slot] = coverage;
           if (coverage < threshold) continue;
 
           const cx = sumX / sum;
           const cy = sumY / sum;
           const u = (cx - originX) / emSize;
           const v = (cy - originY) / emSize;
-          const slot = row * cols + col;
 
+          slotIndex[slot] = us.length;
           us.push(u);
           vs.push(v);
           weights.push(Math.min(1, Math.sqrt(coverage)));
@@ -246,6 +259,8 @@
         weight: Float32Array.from(weights),
         seed: Float32Array.from(seeds),
         slot: Uint16Array.from(slots),
+        coverage: coverageGrid,
+        slotIndex,
       };
     };
 
@@ -349,6 +364,7 @@
         slot: EMPTY_U16,
         charIndex: new Uint32Array(0),
         lines: [],
+        placements: [],
         width: 0,
         height: 0,
         baseline: 0,
@@ -428,6 +444,7 @@
       slot: EMPTY_U16,
       charIndex: new Uint32Array(0),
       lines: [],
+      placements: [],
       width: 0,
       height: 0,
       baseline: 0,
@@ -603,6 +620,7 @@
     const slot = new Uint16Array(count);
     const charIndex = new Uint32Array(count);
     const lines = [];
+    const placements = [];
 
     let particle = 0;
     for (let lineIndex = 0; lineIndex < rawLines.length; lineIndex++) {
@@ -633,6 +651,14 @@
             continue;
           }
           const isAccent = accents[index] ? 1 : 0;
+          placements.push({
+            charIndex: index,
+            char,
+            penX,
+            baseline,
+            accent: isAccent,
+            lineIndex,
+          });
           for (let j = 0; j < glyph.particleCount; j++) {
             x[particle] = penX + glyph.u[j] * fontSize;
             y[particle] = baseline + glyph.v[j] * fontSize;
@@ -666,6 +692,7 @@
       slot,
       charIndex,
       lines,
+      placements,
       width: maxLineWidth,
       height: totalBlockHeight,
       baseline: lines.length ? lines[0].y : blockTop + halfLeading + ascentPx,

@@ -344,10 +344,27 @@ strong {
   text-transform: uppercase;
 }
 
+html.particle-titles-loading .page-heading h1,
+html.particle-titles-loading .page-heading h1 .accent,
+.page-heading h1.has-particle-title-pending,
+.page-heading h1.has-particle-title-pending .accent,
 .page-heading h1.has-particle-title,
 .page-heading h1.has-particle-title .accent {
   color: transparent;
-  transition: color 0.28s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.particle-titles-loading .page-heading h1,
+  .page-heading h1.has-particle-title-pending,
+  .page-heading h1.has-particle-title {
+    color: var(--ink);
+  }
+
+  html.particle-titles-loading .page-heading h1 .accent,
+  .page-heading h1.has-particle-title-pending .accent,
+  .page-heading h1.has-particle-title .accent {
+    color: var(--accent-strong);
+  }
 }
 
 .particle-title-canvas {
