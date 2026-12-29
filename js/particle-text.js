@@ -129,14 +129,27 @@
     rafId = window.requestAnimationFrame(frame);
   };
 
+  // Titles only shimmer/morph slowly; 30 fps is visually identical to 60 fps
+  // and halves the per-frame canvas work on pages with a particle heading.
+  const TITLE_FRAME_INTERVAL = 1000 / 30;
+  let frameDebt = 0;
+
   const frame = (now) => {
     rafId = 0;
     if (document.visibilityState === "hidden") {
       lastFrameTime = 0;
+      frameDebt = 0;
       return;
     }
-    const dt = lastFrameTime ? Math.min(50, now - lastFrameTime) : 16.67;
+    const rawDt = lastFrameTime ? Math.min(100, now - lastFrameTime) : TITLE_FRAME_INTERVAL;
     lastFrameTime = now;
+    frameDebt += rawDt;
+    if (frameDebt < TITLE_FRAME_INTERVAL) {
+      rafId = window.requestAnimationFrame(frame);
+      return;
+    }
+    const dt = Math.min(50, frameDebt);
+    frameDebt = 0;
     let active = false;
     renderers.forEach((renderer) => {
       if (renderer.destroyed || !renderer.visible) return;
@@ -147,6 +160,7 @@
       rafId = window.requestAnimationFrame(frame);
     } else {
       lastFrameTime = 0;
+      frameDebt = 0;
     }
   };
 
@@ -157,6 +171,7 @@
         rafId = 0;
       }
       lastFrameTime = 0;
+      frameDebt = 0;
     } else {
       scheduleFrame();
     }

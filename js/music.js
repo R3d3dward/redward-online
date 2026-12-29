@@ -409,6 +409,7 @@
 
   audio.addEventListener("play", () => {
     state.playing = true;
+    scheduleTick();
     ensureAudioGraph();
     if (audioContext && audioContext.state === "suspended") {
       audioContext.resume().catch(() => {});
@@ -643,7 +644,9 @@
   const frequencyData = [null, null];
   const timeData = [null, null];
   let lastFrameTime = 0;
-  let lastReducedDraw = 0;
+  let lastDrawTime = 0;
+  let visualizerContext = null;
+  let rafId = 0;
   let animationTime = 0;
   let baselineGradient = null;
   let baselineGradientWidth = 0;
@@ -680,6 +683,7 @@
     canvas.height = Math.round(height * dpr);
     baselineGradient = null;
     rebuildCells();
+    scheduleTick();
   };
 
   const spawnParticle = (x, energy, speed, lifetimeFrames, fadeIn) => {
@@ -709,17 +713,10 @@
     spawnParticle(cell.x, energy, speed, lifetimeFrames, fadeIn);
   };
 
-  const tick = (timestamp) => {
-    window.requestAnimationFrame(tick);
-    if (!canvas) return;
-
-    if (reducedMotion && lastReducedDraw !== 0 && timestamp - lastReducedDraw < 350) return;
-    if (reducedMotion) lastReducedDraw = timestamp;
-
-    resizeVisualizer();
+  const drawFrame = (timestamp) => {
     if (!visualizerWidth || !visualizerHeight) return;
 
-    const ctx = canvas.getContext("2d");
+    const ctx = visualizerContext || (visualizerContext = canvas.getContext("2d"));
     if (!ctx) return;
 
     const width = visualizerWidth;
@@ -806,13 +803,15 @@
     }
 
     const darkTheme = document.documentElement.getAttribute("data-theme") === "dark";
-    const dotRgb = darkTheme ? "255, 132, 114" : "11, 11, 12";
+    const dotColor = darkTheme ? "#ff8472" : "#0b0b0c";
     const alphaScale = PARTICLE_BRIGHTNESS * (darkTheme ? 1 : 0.9);
 
     ctx.setTransform(visualizerDpr, 0, 0, visualizerDpr, 0, 0);
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, width, height);
     ctx.globalCompositeOperation = darkTheme ? "lighter" : "source-over";
+    ctx.fillStyle = dotColor;
 
     if (reducedMotion) {
       // Static histogram fallback for reduced-motion users; audio only.
@@ -825,11 +824,12 @@
           for (let row = 0; row < rows; row++) {
             const ageFade = Math.max(0.14, 1 - row / (rows + 1));
             const alpha = ageFade * alphaScale * (0.55 + 0.45 * level);
-            ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
+            ctx.globalAlpha = alpha;
             const y = Math.round(height - 2 - DOT_SIZE - row * 5);
             ctx.fillRect(cell.x, y, DOT_SIZE, DOT_SIZE);
           }
         }
+        ctx.globalAlpha = 1;
       }
     } else {
       if (!hasAudio) {
@@ -869,11 +869,13 @@
         const shimmer = 0.86 + 0.14 * Math.sin(animationTime * 0.01 + particle.seed * 5);
         let alpha = fadeIn * fadeOut * shimmer * (0.55 + 0.45 * particle.energy);
         alpha = Math.max(0, Math.min(1, alpha * alphaScale));
+        if (alpha <= 0.004) continue;
         const x = Math.round(particle.x + Math.sin(particle.wobble) * particle.wobbleAmp);
         const y = Math.round(particle.y);
-        ctx.fillStyle = "rgba(" + dotRgb + ", " + alpha + ")";
+        ctx.globalAlpha = alpha;
         ctx.fillRect(x, y, DOT_SIZE, DOT_SIZE);
       }
+      ctx.globalAlpha = 1;
     }
 
     if (!baselineGradient || baselineGradientWidth !== width || baselineGradientDark !== darkTheme) {
@@ -894,6 +896,40 @@
     ctx.fillRect(0, height - 2, width, 2);
   };
 
+  // Cap rendering at ~60 fps: on 120/144 Hz displays rAF fires 2-2.4x as often,
+  // which buys nothing for this visualizer and doubles the CPU cost while music
+  // plays. The interval also doubles as the reduced-motion refresh.
+  const MIN_FRAME_MS = 12;
+
+  const tick = (timestamp) => {
+    rafId = 0;
+    if (!canvas) return;
+
+    const keepGoing = () => state.playing || particles.length > 0;
+    const interval = reducedMotion ? 350 : MIN_FRAME_MS;
+    if (lastDrawTime && timestamp - lastDrawTime < interval) {
+      if (keepGoing()) rafId = window.requestAnimationFrame(tick);
+      return;
+    }
+    lastDrawTime = timestamp;
+    drawFrame(timestamp);
+
+    // Keep animating while music plays or emitted particles are still fading;
+    // otherwise stop the loop so idle pages do no visualizer work at all.
+    if (keepGoing()) {
+      rafId = window.requestAnimationFrame(tick);
+    } else {
+      lastFrameTime = 0;
+      lastDrawTime = 0;
+    }
+  };
+
+  const scheduleTick = () => {
+    if (!canvas || rafId) return;
+    if (document.visibilityState === "hidden") return;
+    rafId = window.requestAnimationFrame(tick);
+  };
+
   if (canvas) {
     resizeVisualizer();
     if (typeof ResizeObserver === "function") {
@@ -901,7 +937,18 @@
       resizeObserver.observe(canvas.parentElement || canvas);
     }
     window.addEventListener("resize", resizeVisualizer, { passive: true });
-    window.requestAnimationFrame(tick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        lastFrameTime = 0;
+      } else {
+        scheduleTick();
+      }
+    });
+    scheduleTick();
   }
 
   /* ---------- Init ---------- */
