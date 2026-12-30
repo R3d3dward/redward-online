@@ -4,12 +4,13 @@
    by any font in the rotation stores coverage plus each font's weighted
    centroid in that cell. Cells are sampled randomly several times a second:
    coverage drives how long a particle lives and how bright it is, while font
-   changes propagate as wavy fronts or Voronoi growth. When a cell changes font
+   changes propagate as wavy, Voronoi, burn-away, or scanline fronts. When a cell changes font
    a new particle is placed immediately and the old one lingers + fades out, so
    the interpolation happens through living particles instead of a global tween.
 
-   Fonts rotate through Open Sans 800 → Pixelify Sans 700 → UnifrakturCook 700
-   (the player track title starts on Pixelify Sans so it matches the player).
+   Each transition picks a random face from the rotation (ten display faces
+   from Google Fonts for page headings; seven legible faces for the smaller
+   player title) and a random front — wave, Voronoi, burn, or scanline.
    The real DOM text stays for screen readers and is the fallback under
    prefers-reduced-motion or when fonts/canvas fail.
 
@@ -35,14 +36,52 @@
   // title uses 13 cells/em so 1–2px dots stay legible at 1rem.
   // SPAWN_COVERAGE is the minimum glyph coverage for a cell to spawn a particle;
   // coverage scales both lifetime and brightness.
-  // HOLD_DURATION / WAVE_DURATION / VORONOI_DURATION drive the bounce timeline.
+  // HOLD_DURATION / WAVE_DURATION / VORONOI_DURATION / BURN_DURATION /
+  // SCANLINE_DURATION drive the bounce timeline.
   // CELL_SAMPLES_PER_SECOND is the average number of random samples per cell
   // per second; STRAY_SPAWNS_PER_SECOND adds occasional other-font sparks.
   const OPEN_SANS = { family: "Open Sans", weight: 800, style: "normal" };
   const PIXELIFY = { family: "Pixelify Sans", weight: 700, style: "normal" };
   const FRAKTUR = { family: "UnifrakturCook", weight: 700, style: "normal" };
-  const FONT_ROTATION = [OPEN_SANS, PIXELIFY, FRAKTUR];
-  const PLAYER_ROTATION = [PIXELIFY, FRAKTUR, OPEN_SANS];
+  const KINGS = { family: "Kings", weight: 400, style: "normal" };
+  const FLEUR_DE_LEAH = { family: "Fleur De Leah", weight: 400, style: "normal" };
+  const NABLA = { family: "Nabla", weight: 400, style: "normal" };
+  const BODONI_MODA = { family: "Bodoni Moda", weight: 700, style: "normal" };
+  const MANUFACTURING_CONSENT = {
+    family: "Manufacturing Consent",
+    weight: 400,
+    style: "normal",
+  };
+  const ASTLOCH = { family: "Astloch", weight: 700, style: "normal" };
+  const SANKOFA_DISPLAY = {
+    family: "Sankofa Display",
+    weight: 400,
+    style: "normal",
+  };
+  const FONT_ROTATION = [
+    OPEN_SANS,
+    PIXELIFY,
+    FRAKTUR,
+    KINGS,
+    FLEUR_DE_LEAH,
+    NABLA,
+    BODONI_MODA,
+    MANUFACTURING_CONSENT,
+    ASTLOCH,
+    SANKOFA_DISPLAY,
+  ];
+  // The player track title is tiny (16 cells/em, ~1.25rem), so it skips the
+  // most ornate script faces that turn to scribbles at that lattice density.
+  const PLAYER_ROTATION = [
+    PIXELIFY,
+    FRAKTUR,
+    OPEN_SANS,
+    NABLA,
+    BODONI_MODA,
+    ASTLOCH,
+    SANKOFA_DISPLAY,
+  ];
+  const TRANSITION_PATTERNS = ["wave", "voronoi", "burn", "scanline"];
 
   const EM_SIZE = 160;
   const COVERAGE_THRESHOLD = 0.08;
@@ -61,6 +100,8 @@
   const HOLD_DURATION = 1900;
   const WAVE_DURATION = 2200;
   const VORONOI_DURATION = 2400;
+  const BURN_DURATION = 2600;
+  const SCANLINE_DURATION = 1800;
 
   const CELL_SAMPLES_PER_SECOND = 4.2;
   const STRAY_SPAWNS_PER_SECOND = 4;
@@ -710,6 +751,159 @@
       }
     };
 
+    const computeBurnThresholds = () => {
+      const cells = state.cells;
+      const { minX, minY, width, height } = state.bounds;
+      const spanX = Math.max(1, width);
+      const spanY = Math.max(1, height);
+      const phase =
+        hash01(
+          state.titleSeed * 0.0001 + state.transitionCount * 11.37 + 2.19
+        ) * TAU;
+      const rise = hash01(state.transitionCount * 5.91 + 1.73) > 0.5 ? 1 : -1;
+      const drift = (hash01(state.transitionCount * 8.29 + 4.11) - 0.5) * 0.34;
+
+      let minRaw = Infinity;
+      let maxRaw = -Infinity;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const u = (cell.gx - minX) / spanX;
+        const v = (cell.gy - minY) / spanY;
+        // The chosen edge ignites first; slow tongues of flame lick ahead
+        // along x while isolated embers pop out, so the front stays ragged.
+        const edge = rise > 0 ? 1 - v : v;
+        const tongues =
+          0.2 * Math.sin(u * 5.9 + phase) +
+          0.11 * Math.sin(u * 13.7 - v * 2.9 + phase * 1.7) +
+          0.06 * Math.sin(v * 9.3 + u * 4.1 - phase * 2.3);
+        const ember =
+          (hash01(cell.seed * 87.3 + state.transitionCount * 4.61) - 0.5) *
+          0.16;
+        const raw =
+          edge * 0.64 +
+          u * drift +
+          tongues +
+          ember +
+          0.05 * Math.sin((u + v) * 7.1 + phase * 3.1);
+        cell.raw = raw;
+        if (raw < minRaw) minRaw = raw;
+        if (raw > maxRaw) maxRaw = raw;
+      }
+
+      const inv = maxRaw - minRaw > 1e-6 ? 1 / (maxRaw - minRaw) : 0;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const normalized = (cell.raw - minRaw) * inv;
+        const cinder =
+          (hash01(cell.seed * 43.9 + state.transitionCount * 9.13) - 0.5) *
+          0.08;
+        cell.threshold = clamp(normalized * 0.94 + 0.02 + cinder, 0, 1);
+      }
+    };
+
+    const computeScanlinesThresholds = () => {
+      const cells = state.cells;
+      const { minX, minY, width, height } = state.bounds;
+      const spanX = Math.max(1, width);
+      const spanY = Math.max(1, height);
+      const prng = createRandom(
+        (state.titleSeed ^
+          Math.imul(state.transitionCount + 1, 0x27d4eb2d)) >>>
+          0
+      );
+      const lineCount = 24 + Math.floor(prng() * 12);
+      const sliceCount = 4 + Math.floor(prng() * 4);
+      const down = prng() > 0.5;
+      const lineDelay = [];
+      for (let i = 0; i < lineCount; i++) lineDelay.push(prng() * 0.07);
+      const sliceShift = [];
+      for (let i = 0; i < sliceCount; i++) {
+        sliceShift.push((prng() - 0.5) * 0.24);
+      }
+      const glitchRow = Math.floor(prng() * lineCount);
+      const glitchDelta = 0.18 + prng() * 0.22;
+
+      let minRaw = Infinity;
+      let maxRaw = -Infinity;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const u = (cell.gx - minX) / spanX;
+        const v = (cell.gy - minY) / spanY;
+        const vv = down ? v : 1 - v;
+        const row = clamp(Math.floor(vv * lineCount), 0, lineCount - 1);
+        const slice = clamp(Math.floor(u * sliceCount), 0, sliceCount - 1);
+        const interlace = row % 2 === 0 ? 0 : 0.035;
+        // Every row shares one threshold so the front flips in crisp horizontal
+        // scanlines; horizontal slices and one glitch row tear the raster.
+        let raw =
+          ((row + 0.5) / lineCount) * 0.84 +
+          lineDelay[row] +
+          sliceShift[slice] +
+          interlace +
+          (hash01(cell.seed * 63.1 + state.transitionCount * 6.7) - 0.5) *
+            0.03;
+        if (row === glitchRow) raw -= glitchDelta;
+        cell.raw = raw;
+        if (raw < minRaw) minRaw = raw;
+        if (raw > maxRaw) maxRaw = raw;
+      }
+
+      const inv = maxRaw - minRaw > 1e-6 ? 1 / (maxRaw - minRaw) : 0;
+      for (let i = 0; i < cells.length; i++) {
+        const cell = cells[i];
+        const normalized = (cell.raw - minRaw) * inv;
+        const jitter =
+          (hash01(cell.seed * 51.9 + state.transitionCount * 8.23) - 0.5) *
+          0.035;
+        cell.threshold = clamp(normalized * 0.96 + 0.02 + jitter, 0, 1);
+      }
+    };
+
+    const normalizePattern = (pattern, fallback) =>
+      TRANSITION_PATTERNS.indexOf(pattern) >= 0 ? pattern : fallback;
+
+    const patternDuration = (pattern) => {
+      if (pattern === "voronoi") return VORONOI_DURATION;
+      if (pattern === "burn") return BURN_DURATION;
+      if (pattern === "scanline") return SCANLINE_DURATION;
+      return WAVE_DURATION;
+    };
+
+    const computePatternThresholds = (pattern) => {
+      if (pattern === "voronoi") computeVoronoiThresholds();
+      else if (pattern === "burn") computeBurnThresholds();
+      else if (pattern === "scanline") computeScanlinesThresholds();
+      else computeWaveThresholds();
+    };
+
+    const pickNextFont = (fromFont, fontCount) => {
+      if (fontCount < 2) return fromFont;
+      const prng = createRandom(
+        (state.titleSeed ^
+          Math.imul(state.transitionCount + 1, 0x85ebca6b)) >>>
+          0
+      );
+      let picked = Math.floor(prng() * (fontCount - 1));
+      if (picked >= fromFont) picked += 1;
+      return picked;
+    };
+
+    const pickNextPattern = () => {
+      const count = TRANSITION_PATTERNS.length;
+      const prng = createRandom(
+        (state.titleSeed ^
+          Math.imul(state.transitionCount + 1, 0xc2b2ae35)) >>>
+          0
+      );
+      const current = TRANSITION_PATTERNS.indexOf(state.pattern);
+      if (current < 0) {
+        return TRANSITION_PATTERNS[Math.floor(prng() * count)];
+      }
+      // Skip the pattern we just used so consecutive moves stay fresh.
+      const offset = 1 + Math.floor(prng() * (count - 1));
+      return TRANSITION_PATTERNS[(current + offset) % count];
+    };
+
     const beginTransition = (pattern, duration, targetFont) => {
       const fontCount = state.fonts.length;
       if (fontCount < 2) return;
@@ -719,23 +913,18 @@
         toFont = normalizeFontIndex(targetFont, fontCount);
         if (toFont === fromFont) return;
       } else {
-        toFont = (fromFont + 1) % fontCount;
+        toFont = pickNextFont(fromFont, fontCount);
       }
       state.fromFont = fromFont;
       state.toFont = toFont;
-      state.pattern = pattern === "voronoi" ? "voronoi" : "wave";
-      if (state.pattern === "voronoi") computeVoronoiThresholds();
-      else computeWaveThresholds();
+      state.pattern = normalizePattern(pattern, "wave");
+      computePatternThresholds(state.pattern);
       state.transitionCount++;
       state.phase = "transition";
       state.phaseElapsed = 0;
       state.progress = 0;
       state.phaseDuration =
-        Number(duration) > 0
-          ? duration
-          : state.pattern === "voronoi"
-            ? VORONOI_DURATION
-            : WAVE_DURATION;
+        Number(duration) > 0 ? duration : patternDuration(state.pattern);
     };
 
     const sampleCell = (cell) => {
@@ -800,7 +989,7 @@
       }
       if (state.phase === "hold") {
         if (state.autoMorph && state.phaseElapsed >= state.phaseDuration) {
-          const pattern = state.transitionCount % 2 === 0 ? "wave" : "voronoi";
+          const pattern = pickNextPattern();
           beginTransition(pattern, 0);
         }
         return;
@@ -930,7 +1119,7 @@
         state.phaseElapsed = 0;
       }
       if (target === state.targetFont) return;
-      const pattern = opts.pattern === "voronoi" ? "voronoi" : "wave";
+      const pattern = normalizePattern(opts.pattern, "wave");
       beginTransition(pattern, opts.duration || 0, target);
       scheduleFrame();
     };
@@ -1462,6 +1651,17 @@
     createParticleTextRenderer,
     initPageTitles,
     destroyAllTitles,
-    fonts: { display: OPEN_SANS, digital: PIXELIFY, fraktur: FRAKTUR },
+    fonts: {
+      display: OPEN_SANS,
+      digital: PIXELIFY,
+      fraktur: FRAKTUR,
+      kings: KINGS,
+      fleur: FLEUR_DE_LEAH,
+      nabla: NABLA,
+      bodoni: BODONI_MODA,
+      consent: MANUFACTURING_CONSENT,
+      astloch: ASTLOCH,
+      sankofa: SANKOFA_DISPLAY,
+    },
   };
 })();
