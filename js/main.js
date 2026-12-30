@@ -459,6 +459,21 @@
     }
   };
 
+  const INTAKE_STORAGE_KEY = "redward-intake-v1";
+  const INTAKE_COMPLETE_KEY = "redward-intake-complete";
+
+  const isIntakeComplete = () => {
+    try {
+      if (localStorage.getItem(INTAKE_COMPLETE_KEY) === "1") return true;
+      const raw = localStorage.getItem(INTAKE_STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      return Boolean(data && data.status === "cleared");
+    } catch (error) {
+      return false;
+    }
+  };
+
   const initSecretIcon = () => {
     const injectionComplete = isInjectionComplete();
     document.querySelectorAll("[data-secret-icon]").forEach((icon) => {
@@ -475,6 +490,10 @@
     const proteinComplete = isProteinComplete();
     document.querySelectorAll("[data-protein-icon]").forEach((icon) => {
       icon.classList.toggle("is-complete", proteinComplete);
+    });
+    const intakeComplete = isIntakeComplete();
+    document.querySelectorAll("[data-intake-icon]").forEach((icon) => {
+      icon.classList.toggle("is-complete", intakeComplete);
     });
   };
 
@@ -653,7 +672,9 @@
       event.key === EXFIL_COMPLETE_KEY ||
       event.key === EXFIL_STORAGE_KEY ||
       event.key === PROTEIN_COMPLETE_KEY ||
-      event.key === PROTEIN_STORAGE_KEY
+      event.key === PROTEIN_STORAGE_KEY ||
+      event.key === INTAKE_COMPLETE_KEY ||
+      event.key === INTAKE_STORAGE_KEY
     ) {
       initSecretIcon();
     }

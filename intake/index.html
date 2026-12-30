@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asset Intake Console</title>
+  <meta name="description" content="Restricted node. Process human and creative intake files under Review Protocol 4.2.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070709">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ffd08a'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Astloch:wght@700&family=Bodoni+Moda:wght@700&family=Fleur+De+Leah&family=IBM+Plex+Mono:wght@400;500;600&family=Kings&family=Manufacturing+Consent&family=Nabla&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=Sankofa+Display&family=Special+Elite&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("particle-titles-loading");
+        window.setTimeout(function () {
+          if (root.classList.contains("particle-titles-ready")) return;
+          root.classList.remove("particle-titles-loading");
+        }, 4000);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../inject/css/inject.css?v=20261228-48">
+  <link rel="stylesheet" href="css/intake.css?v=20261228-48">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="crt" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">POCKETS<span class="brand-dim">//</span>INTAKE</span>
+      </div>
+      <p class="node-status" aria-label="Node status: intake open">
+        <span class="pulse" aria-hidden="true"></span>
+        NODE 07 <span class="sep">/</span> INTAKE OPEN
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">HUMAN &amp; CREATIVE ACQUISITIONS // REVIEW PROTOCOL 4.2</p>
+      <h1>ASSET <span class="accent">INTAKE</span></h1>
+      <section class="leak-window panel" aria-label="Leaked review directive">
+        <header class="panel-head leak-head">
+          <span class="leak-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <h2>LEAKED REVIEW DIRECTIVE // REVIEWER COPY</h2>
+          <span class="panel-meta">SHIFT 09</span>
+        </header>
+        <div class="leak-body">
+          <p class="leak-line"><span class="leak-tag leak-tag--accent">DIRECTIVE</span><span class="leak-text">Process as many <strong>intake files</strong> as possible before the shift closes. <strong>HUMAN ASSET</strong> and <strong>CREATIVE ASSET</strong> files use the same protocol.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--mint">PROTOCOL</span><span class="leak-text">Approve a file only if it has <strong>at least one QUALIFYING trait</strong> and <strong>no DISQUALIFYING traits</strong>. Traits not listed on the protocol are <strong>not considered</strong>.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--amber">SHIFT</span><span class="leak-text">Clear the shift with <strong>14 correct decisions</strong> at <strong>75% accuracy</strong> or better. Quality is not a criterion. Do not editorialize.</span></p>
+        </div>
+      </section>
+    </section>
+
+    <section class="hud" aria-label="Shift status">
+      <div class="hud-cell">
+        <span class="hud-label">TIME</span>
+        <span class="hud-value hud-value--accent intake-time" data-hud-time>02:00</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">PROCESSED</span>
+        <span class="hud-value" data-hud-processed>0</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">CORRECT</span>
+        <span class="hud-value"><span data-hud-correct>0</span> <span class="hud-dim">/ 14</span></span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">ACCURACY</span>
+        <span class="hud-value intake-accuracy" data-hud-accuracy>--</span>
+      </div>
+    </section>
+
+    <section class="intake-layout" aria-label="Intake review workspace">
+      <aside class="panel protocol-panel" data-protocol-panel aria-label="Review protocol">
+        <header class="panel-head">
+          <h2>REVIEW PROTOCOL 4.2</h2>
+          <span class="panel-meta">NON-NEGOTIABLE</span>
+          <button class="text-btn protocol-toggle" type="button" data-protocol-toggle aria-expanded="true" aria-controls="protocol-body">HIDE</button>
+        </header>
+        <div class="protocol-body" id="protocol-body">
+          <p class="protocol-note">Approve only with <strong>&ge;1 qualifying</strong> and <strong>0 disqualifying</strong>. Unlisted traits are not considered.</p>
+          <div class="protocol-group">
+            <h3 class="protocol-title protocol-title--qual">QUALIFYING</h3>
+            <ul class="protocol-list" data-protocol-qualifying role="list"></ul>
+          </div>
+          <div class="protocol-group">
+            <h3 class="protocol-title protocol-title--disq">DISQUALIFYING</h3>
+            <ul class="protocol-list" data-protocol-disqualifying role="list"></ul>
+          </div>
+        </div>
+      </aside>
+
+      <section class="panel intake-workspace" aria-label="Current intake file">
+        <header class="panel-head">
+          <h2>INTAKE STATION</h2>
+          <span class="panel-meta" data-file-meta>FILE 000 // AWAITING</span>
+        </header>
+        <div class="intake-stage">
+          <article class="intake-paper" data-paper>
+            <div class="paper-head">
+              <span class="paper-org">POCKETS HOLDINGS // ASSET INTAKE</span>
+              <span class="paper-class" data-file-class>HUMAN ASSET</span>
+            </div>
+            <div class="paper-id-row">
+              <span data-file-id>IN-0000</span>
+              <span data-file-slot>FILE 000</span>
+            </div>
+            <h2 class="paper-name" data-file-name>&mdash;</h2>
+            <p class="paper-role" data-file-role></p>
+            <p class="paper-section-title">OBSERVED TRAITS</p>
+            <ul class="trait-list" data-traits role="list"></ul>
+            <p class="paper-foot">
+              <span>REVIEWER: [YOU] // SHIFT 09 // FORM 4.2</span>
+              <span>FLAGS: <span data-flag-count>0</span></span>
+            </p>
+            <div class="paper-stamp" data-paper-stamp aria-hidden="true"></div>
+          </article>
+
+          <div class="intake-actions">
+            <button class="intake-begin" type="button" data-begin>BEGIN SHIFT</button>
+            <button class="stamp-btn stamp-btn--approve" type="button" data-approve hidden>
+              <span class="stamp-key" aria-hidden="true">A</span>
+              <span class="stamp-label">APPROVE</span>
+            </button>
+            <button class="stamp-btn stamp-btn--deny" type="button" data-deny hidden>
+              <span class="stamp-key" aria-hidden="true">D</span>
+              <span class="stamp-label">DENY</span>
+            </button>
+          </div>
+          <p class="intake-feedback" data-feedback role="status" aria-live="polite">Read the directive and protocol. Begin when ready.</p>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel log-panel intake-log-panel" aria-label="Review log">
+      <header class="panel-head">
+        <h2>REVIEW LOG</h2>
+        <button class="text-btn" type="button" data-reset>RESET SHIFT</button>
+      </header>
+      <ol class="log intake-log" data-log role="log" aria-live="polite" aria-relevant="additions"></ol>
+    </section>
+
+    <section class="win-panel" data-win hidden>
+      <p class="win-eyebrow">SHIFT COMPLETE // PROTOCOL 4.2</p>
+      <h2 class="win-title" data-win-title tabindex="-1">INTAKE <span class="accent">COMPLETE</span></h2>
+      <p class="win-stats" data-win-stats></p>
+      <pre class="win-log" data-win-log></pre>
+      <div class="win-actions">
+        <a class="text-btn win-assemble" href="../services.html">RETURN TO USERSPACE &rarr;</a>
+        <button class="text-btn win-again" type="button" data-reset>RUN SHIFT AGAIN</button>
+      </div>
+    </section>
+
+    <section class="win-panel win-panel--failed" data-fail hidden>
+      <p class="win-eyebrow" data-fail-eyebrow>SHIFT TERMINATED // QUOTA NOT MET</p>
+      <h2 class="win-title" data-fail-title tabindex="-1">INTAKE <span class="accent">FAILED</span></h2>
+      <p class="win-stats" data-fail-stats></p>
+      <pre class="win-log" data-fail-log></pre>
+      <div class="win-actions">
+        <button class="text-btn win-again" type="button" data-reset>RUN SHIFT AGAIN</button>
+      </div>
+    </section>
+
+    <noscript>
+      <p class="noscript-note">This console requires JavaScript. The intake station is closed without it.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>POCKETS // INTAKE <span class="sep">/</span> internal build 1.1.0 <span class="sep">/</span> nothing here is real, probably</p>
+      <a class="back-link" href="../services.html">&larr; back to userspace</a>
+    </div>
+  </footer>
+
+  <script src="../js/particle-font.js?v=20261228-48" defer></script>
+  <script src="../js/particle-text.js?v=20261228-48" defer></script>
+  <script src="../inject/js/particles.js?v=20261228-48" defer></script>
+  <script src="js/intake.js?v=20261228-48" defer></script>
+</body>
+</html>

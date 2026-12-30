@@ -1,0 +1,708 @@
+/* ==========================================================================
+   POCKETS // INTAKE — Asset Intake / Review Protocol 4.2
+   Scanned-paper intake files inside the shared ARG terminal shell.
+   ========================================================================== */
+
+:root {
+  --paper: #efe6d3;
+  --paper-ink: #221e19;
+  --paper-soft: #665c4d;
+  --paper-line: rgba(34, 30, 25, 0.17);
+  --stamp-approve: #236f57;
+  --stamp-deny: #9b2d27;
+}
+
+.hud-dim {
+  color: var(--muted);
+  font-size: 0.72em;
+}
+
+.intake-time.is-low {
+  color: var(--danger);
+  animation: intakeTimePulse 0.8s ease-in-out infinite;
+}
+
+@keyframes intakeTimePulse {
+  0%,
+  100% {
+    text-shadow: 0 0 10px rgba(255, 107, 98, 0.3);
+  }
+
+  50% {
+    text-shadow: 0 0 20px rgba(255, 107, 98, 0.8);
+  }
+}
+
+.intake-accuracy.is-low {
+  color: var(--danger);
+}
+
+/* ---------- Layout ---------- */
+
+.intake-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+
+.protocol-panel {
+  min-width: 0;
+}
+
+.protocol-toggle {
+  display: none;
+}
+
+.protocol-body {
+  padding: 12px 12px 14px;
+}
+
+.protocol-note {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--amber);
+  background: rgba(255, 208, 138, 0.05);
+  color: var(--text);
+  font-size: 0.6rem;
+  line-height: 1.6;
+}
+
+.protocol-note strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.protocol-group + .protocol-group {
+  margin-top: 14px;
+}
+
+.protocol-title {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.protocol-title::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  box-shadow: 0 0 9px currentColor;
+}
+
+.protocol-title--qual {
+  color: var(--mint);
+}
+
+.protocol-title--disq {
+  color: var(--danger);
+}
+
+.protocol-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.protocol-item {
+  display: grid;
+  grid-template-columns: 17px minmax(0, 1fr);
+  gap: 7px;
+  align-items: start;
+  padding: 4px 6px;
+  border-left: 2px solid transparent;
+  color: var(--text);
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  line-height: 1.45;
+  text-transform: uppercase;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.protocol-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 0;
+  border: 1px solid;
+  font-family: var(--font-pixel);
+  font-size: 0.64rem;
+  line-height: 1;
+}
+
+.protocol-item--qual .protocol-mark {
+  color: var(--mint);
+  border-color: rgba(139, 227, 194, 0.45);
+  background: var(--mint-soft);
+}
+
+.protocol-item--disq .protocol-mark {
+  color: var(--danger);
+  border-color: rgba(255, 107, 98, 0.45);
+  background: rgba(255, 107, 98, 0.08);
+}
+
+.protocol-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.protocol-item.is-proto-active {
+  border-left-color: var(--amber);
+  background: rgba(255, 208, 138, 0.1);
+  color: var(--ink);
+}
+
+.protocol-item.is-proto-active .protocol-mark {
+  box-shadow: 0 0 12px currentColor;
+}
+
+.protocol-item.is-flash {
+  animation: protocolFlash 0.7s ease-out;
+}
+
+@keyframes protocolFlash {
+  0% {
+    background: rgba(255, 208, 138, 0.34);
+    border-left-color: var(--amber);
+    color: var(--ink);
+  }
+
+  100% {
+    background: rgba(255, 208, 138, 0.1);
+    border-left-color: var(--amber);
+    color: var(--ink);
+  }
+}
+
+/* ---------- Intake station ---------- */
+
+.intake-workspace {
+  min-width: 0;
+}
+
+.intake-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 18px;
+  min-height: 520px;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(255, 208, 138, 0.045), transparent 58%),
+    linear-gradient(180deg, rgba(12, 12, 17, 0.92), rgba(6, 6, 8, 0.96));
+}
+
+.intake-paper {
+  position: relative;
+  align-self: center;
+  width: min(100%, 640px);
+  padding: 22px 26px 18px;
+  border-left: 4px solid rgba(150, 58, 48, 0.42);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(82, 60, 32, 0.06) 0.7px, transparent 1px),
+    radial-gradient(rgba(82, 60, 32, 0.045) 0.5px, transparent 0.9px),
+    linear-gradient(100deg, rgba(255, 255, 255, 0.35), transparent 35%, rgba(120, 90, 50, 0.05));
+  background-size: 4px 4px, 7px 7px, 100% 100%;
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  transform-origin: 50% 50%;
+}
+
+.intake-paper.is-entering {
+  animation: paperIn 0.22s ease-out;
+}
+
+.intake-paper.is-wrong {
+  animation: paperWrong 0.24s ease-in-out;
+}
+
+@keyframes paperIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paperWrong {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  30% {
+    transform: translateX(-4px);
+  }
+
+  70% {
+    transform: translateX(4px);
+  }
+}
+
+.intake-paper.is-locked .trait {
+  pointer-events: none;
+}
+
+.paper-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--paper-ink);
+}
+
+.paper-org {
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.paper-class {
+  flex: none;
+  padding: 1px 6px;
+  border: 1.5px solid var(--paper-ink);
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.paper-id-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  color: var(--paper-soft);
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.paper-name {
+  margin: 14px 0 4px;
+  font-family: "Special Elite", "IBM Plex Mono", monospace;
+  font-size: clamp(1.6rem, 3.4vw, 2.2rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--paper-ink);
+  overflow-wrap: anywhere;
+}
+
+.paper-role {
+  margin: 0 0 16px;
+  color: var(--paper-soft);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.paper-section-title {
+  margin: 0 0 2px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--paper-line);
+  color: var(--paper-soft);
+  font-size: 0.56rem;
+  letter-spacing: 0.18em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.trait-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.trait-item {
+  margin: 0;
+}
+
+.trait {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(118px, 0.75fr) minmax(0, 1.25fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 8px 8px 8px 10px;
+  border: 0;
+  border-bottom: 1px dashed var(--paper-line);
+  background: transparent;
+  color: var(--paper-ink);
+  font-family: var(--font-mono);
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.trait:hover,
+.trait:focus-visible {
+  background: rgba(163, 99, 34, 0.09);
+  outline: none;
+}
+
+.trait:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(122, 70, 24, 0.45);
+}
+
+.trait.is-flagged {
+  background: rgba(188, 112, 26, 0.14);
+  box-shadow: inset 3px 0 0 #a9651d;
+}
+
+.trait-field {
+  color: var(--paper-soft);
+  font-size: 0.56rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.45;
+  text-transform: uppercase;
+}
+
+.trait-value {
+  color: var(--paper-ink);
+  font-family: "Special Elite", var(--font-mono);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.paper-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 14px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--paper-line);
+  color: var(--paper-soft);
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.paper-stamp {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  z-index: 2;
+  padding: 8px 16px 6px;
+  border: 4px double currentColor;
+  border-radius: 3px;
+  font-family: "Special Elite", "IBM Plex Mono", monospace;
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) rotate(-9deg) scale(1.25);
+  transition: opacity 0.12s ease, transform 0.18s cubic-bezier(0.2, 1.4, 0.4, 1);
+  mix-blend-mode: multiply;
+}
+
+.paper-stamp.is-approve {
+  color: var(--stamp-approve);
+}
+
+.paper-stamp.is-deny {
+  color: var(--stamp-deny);
+}
+
+.paper-stamp.is-visible {
+  opacity: 0.85;
+  transform: translate(-50%, -50%) rotate(-9deg) scale(1);
+}
+
+/* ---------- Actions / feedback ---------- */
+
+.intake-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.intake-actions [hidden] {
+  display: none;
+}
+
+.intake-begin {
+  padding: 13px 26px;
+  border: 2px solid var(--accent-strong);
+  border-radius: 3px;
+  background: rgba(250, 104, 98, 0.1);
+  color: var(--accent);
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(250, 104, 98, 0.15);
+  transition: background 0.16s ease, box-shadow 0.16s ease, transform 0.12s ease;
+}
+
+.intake-begin:hover {
+  background: rgba(250, 104, 98, 0.18);
+  box-shadow: 0 0 34px rgba(250, 104, 98, 0.28);
+}
+
+.intake-begin:active {
+  transform: translateY(1px);
+}
+
+.stamp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 176px;
+  padding: 13px 20px;
+  border: 2px solid;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.02);
+  font-family: var(--font-pixel);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.16s ease, box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+
+.stamp-key {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid currentColor;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.stamp-btn--approve {
+  border-color: rgba(139, 227, 194, 0.55);
+  color: var(--mint);
+}
+
+.stamp-btn--approve:hover:not(:disabled) {
+  background: rgba(139, 227, 194, 0.12);
+  box-shadow: 0 0 22px rgba(139, 227, 194, 0.16);
+  transform: translateY(-1px) rotate(-1deg);
+}
+
+.stamp-btn--deny {
+  border-color: rgba(255, 107, 98, 0.55);
+  color: var(--danger);
+}
+
+.stamp-btn--deny:hover:not(:disabled) {
+  background: rgba(255, 107, 98, 0.12);
+  box-shadow: 0 0 22px rgba(255, 107, 98, 0.16);
+  transform: translateY(-1px) rotate(1deg);
+}
+
+.stamp-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.99);
+}
+
+.stamp-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.intake-feedback {
+  margin: 0;
+  min-height: 2.6em;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--muted);
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--text);
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.intake-feedback.is-ok {
+  border-left-color: var(--mint);
+  background: rgba(139, 227, 194, 0.05);
+  color: var(--mint);
+}
+
+.intake-feedback.is-err {
+  border-left-color: var(--danger);
+  background: rgba(255, 107, 98, 0.07);
+  color: #ffb0aa;
+}
+
+/* ---------- Review log ---------- */
+
+.intake-log {
+  min-height: 84px;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (min-width: 981px) {
+  .protocol-panel {
+    position: sticky;
+    top: 64px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 80px);
+  }
+
+  .protocol-body {
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  .protocol-body::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .protocol-body::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+  }
+}
+
+@media (max-width: 980px) {
+  .intake-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .protocol-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+
+  .protocol-panel .panel-meta {
+    display: none;
+  }
+
+  .protocol-panel .panel-head h2 {
+    flex: 1 1 auto;
+  }
+
+  .protocol-panel.is-collapsed .protocol-body {
+    display: none;
+  }
+
+  .intake-stage {
+    min-height: 0;
+    padding: 14px;
+  }
+
+  .intake-paper {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .intake-paper {
+    padding: 18px 16px 14px;
+  }
+
+  .paper-name {
+    font-size: clamp(1.5rem, 8vw, 2rem);
+  }
+
+  .trait {
+    grid-template-columns: minmax(88px, 0.7fr) minmax(0, 1.3fr);
+    gap: 8px;
+    padding: 8px 6px 8px 8px;
+  }
+
+  .trait-field {
+    font-size: 0.52rem;
+    letter-spacing: 0.08em;
+  }
+
+  .trait-value {
+    font-size: 0.78rem;
+  }
+
+  .paper-stamp {
+    font-size: clamp(1.5rem, 10vw, 2.4rem);
+  }
+
+  .stamp-btn {
+    flex: 1 1 140px;
+    min-width: 130px;
+  }
+
+  .intake-begin {
+    width: 100%;
+  }
+
+  .protocol-body {
+    padding: 10px;
+  }
+
+  .protocol-list {
+    display: block;
+    column-count: 2;
+    column-gap: 12px;
+  }
+
+  .protocol-item {
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intake-time.is-low {
+    animation: none;
+  }
+
+  .intake-paper.is-entering,
+  .intake-paper.is-wrong,
+  .protocol-item.is-flash {
+    animation: none;
+  }
+}
