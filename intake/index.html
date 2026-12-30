@@ -10,7 +10,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ffd08a'/%3E%3C/svg%3E" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Astloch:wght@700&family=Bodoni+Moda:wght@700&family=Fleur+De+Leah&family=IBM+Plex+Mono:wght@400;500;600&family=Kings&family=Manufacturing+Consent&family=Nabla&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=Sankofa+Display&family=Special+Elite&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Astloch:wght@700&family=Bodoni+Moda:wght@700&family=Fleur+De+Leah&family=IBM+Plex+Mono:wght@400;500;600&family=Kings&family=Manufacturing+Consent&family=Nabla&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=Sankofa+Display&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
   <script>
     (function () {
       var root = document.documentElement;
@@ -21,10 +21,20 @@
           root.classList.remove("particle-titles-loading");
         }, 4000);
       }
+      root.classList.add("has-particles");
+      window.setTimeout(function () {
+        if (root.classList.contains("particles-ready")) return;
+        root.classList.remove("has-particles");
+        var pending = document.querySelectorAll("img[data-particle-image]");
+        for (var i = 0; i < pending.length; i++) {
+          var src = pending[i].getAttribute("data-particle-src") || pending[i].getAttribute("data-particle-srcs");
+          if (src) pending[i].setAttribute("src", src.split(",")[0].replace(/^\s+|\s+$/g, ""));
+        }
+      }, 4000);
     })();
   </script>
-  <link rel="stylesheet" href="../inject/css/inject.css?v=20261228-48">
-  <link rel="stylesheet" href="css/intake.css?v=20261228-48">
+  <link rel="stylesheet" href="../inject/css/inject.css?v=20261228-50">
+  <link rel="stylesheet" href="css/intake.css?v=20261228-50">
 </head>
 <body>
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -56,12 +66,12 @@
         <div class="leak-body">
           <p class="leak-line"><span class="leak-tag leak-tag--accent">DIRECTIVE</span><span class="leak-text">Process as many <strong>intake files</strong> as possible before the shift closes. <strong>HUMAN ASSET</strong> and <strong>CREATIVE ASSET</strong> files use the same protocol.</span></p>
           <p class="leak-line"><span class="leak-tag leak-tag--mint">PROTOCOL</span><span class="leak-text">Approve a file only if it has <strong>at least one QUALIFYING trait</strong> and <strong>no DISQUALIFYING traits</strong>. Traits not listed on the protocol are <strong>not considered</strong>.</span></p>
-          <p class="leak-line"><span class="leak-tag leak-tag--amber">SHIFT</span><span class="leak-text">Clear the shift with <strong>14 correct decisions</strong> at <strong>75% accuracy</strong> or better. Quality is not a criterion. Do not editorialize.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--amber">SHIFT</span><span class="leak-text">Clear the shift with <strong>14 correct decisions</strong> and <strong>no more than 1 incorrect stamp</strong>. Quality is not a criterion. Do not editorialize.</span></p>
         </div>
       </section>
     </section>
 
-    <section class="hud" aria-label="Shift status">
+    <section class="hud intake-hud" aria-label="Shift status">
       <div class="hud-cell">
         <span class="hud-label">TIME</span>
         <span class="hud-value hud-value--accent intake-time" data-hud-time>02:00</span>
@@ -73,6 +83,10 @@
       <div class="hud-cell">
         <span class="hud-label">CORRECT</span>
         <span class="hud-value"><span data-hud-correct>0</span> <span class="hud-dim">/ 14</span></span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">ERRORS</span>
+        <span class="hud-value"><span class="intake-errors" data-hud-errors>0</span> <span class="hud-dim">/ 1</span></span>
       </div>
       <div class="hud-cell">
         <span class="hud-label">ACCURACY</span>
@@ -115,8 +129,13 @@
               <span data-file-id>IN-0000</span>
               <span data-file-slot>FILE 000</span>
             </div>
-            <h2 class="paper-name" data-file-name>&mdash;</h2>
-            <p class="paper-role" data-file-role></p>
+            <div class="dossier-body" data-dossier-body>
+              <figure class="dossier-portrait" data-portrait-wrap hidden></figure>
+              <div class="dossier-identity">
+                <h2 class="paper-name" data-file-name>&mdash;</h2>
+                <p class="paper-role" data-file-role></p>
+              </div>
+            </div>
             <p class="paper-section-title">OBSERVED TRAITS</p>
             <ul class="trait-list" data-traits role="list"></ul>
             <p class="paper-foot">
@@ -178,14 +197,15 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <p>POCKETS // INTAKE <span class="sep">/</span> internal build 1.1.0 <span class="sep">/</span> nothing here is real, probably</p>
+      <p>POCKETS // INTAKE <span class="sep">/</span> internal build 1.2.0 <span class="sep">/</span> nothing here is real, probably</p>
       <a class="back-link" href="../services.html">&larr; back to userspace</a>
     </div>
   </footer>
 
-  <script src="../js/particle-font.js?v=20261228-48" defer></script>
-  <script src="../js/particle-text.js?v=20261228-48" defer></script>
-  <script src="../inject/js/particles.js?v=20261228-48" defer></script>
-  <script src="js/intake.js?v=20261228-48" defer></script>
+  <script src="../js/particle-font.js?v=20261228-50" defer></script>
+  <script src="../js/particle-text.js?v=20261228-50" defer></script>
+  <script src="../js/particle-images.js?v=20261228-50" defer></script>
+  <script src="../inject/js/particles.js?v=20261228-50" defer></script>
+  <script src="js/intake.js?v=20261228-50" defer></script>
 </body>
 </html>

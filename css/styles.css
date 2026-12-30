@@ -1647,6 +1647,17 @@ a.work-card--video:hover .video-play span {
   font-size: 0.98rem;
 }
 
+.music-links {
+  justify-content: flex-end;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .music-links {
+    justify-content: flex-start;
+  }
+}
+
 .album-tabs {
   display: flex;
   flex-wrap: wrap;

@@ -9,11 +9,49 @@
   const COMPLETE_KEY = "redward-intake-complete";
   const SHIFT_SECONDS = 120;
   const QUOTA_CORRECT = 14;
-  const MIN_ACCURACY = 0.75;
+  const MAX_ERRORS = 1;
   const NEXT_DELAY_OK = 450;
   const NEXT_DELAY_ERR = 1100;
   const STARTER_ID = "IN-0101";
-  const PROTOCOL_FLASH_MS = 700;
+  const TRANSPARENT_PIXEL =
+    "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+  const PORTRAITS = [
+    "../assets/images/portraits/22PORTRAITS_HEADSHOT_STUDIO_MIAMI_CORPORATE_HEADSHOT_5-1_nobg.png",
+    "../assets/images/portraits/corporate-headshots-near-me_nobg.png",
+    "../assets/images/portraits/corporate-headshots-professional-photography-connecticut-ct-photo-studio-nlalor-what-to-wear-women_nobg.png",
+    "../assets/images/portraits/Corporate-Portrait-Boston_nobg.png",
+    "../assets/images/portraits/e70dd23a-ba21-4586-ad17-34fa13a99795-960_nobg.png",
+    "../assets/images/portraits/hs-b-smile-p_nobg.png",
+    "../assets/images/portraits/images (1)_nobg.png",
+    "../assets/images/portraits/images (2)_nobg.png",
+    "../assets/images/portraits/images (3)_nobg.png",
+    "../assets/images/portraits/nlalor-photography-2021-06-17-Jason-Cholewa-Headshot-Web-Sized-1_nobg.png",
+  ];
+
+  const PORTRAIT_BY_CASE = {
+    "IN-0101": 8,
+    "IN-0102": 0,
+    "IN-0103": 3,
+    "IN-0104": 7,
+    "IN-0105": 6,
+    "IN-0106": 4,
+    "IN-0107": 1,
+    "IN-0108": 2,
+    "IN-0109": 3,
+    "IN-0110": 5,
+    "IN-0111": 0,
+    "IN-0112": 6,
+    "IN-0113": 1,
+    "IN-0114": 4,
+    "IN-0115": 2,
+    "IN-0116": 9,
+    "IN-0117": 2,
+    "IN-0118": 3,
+    "IN-0119": 7,
+    "IN-0120": 5,
+    "IN-0121": 9,
+  };
 
   /* ---------- Protocol and trait vocabulary ---------- */
 
@@ -58,7 +96,7 @@
       value: "DOMINANT",
       protocolId: "q-dominant",
     },
-    incomeHigh: { field: "INCOME", value: ">$1,000,000", protocolId: "q-income" },
+    incomeHigh: { field: "INCOME", value: "$1,200,000", protocolId: "q-income" },
     technical: { field: "TECHNICAL SKILL", value: "HIGH", protocolId: "q-technical" },
     boardRef: { field: "REFERENCES", value: "BOARD-LEVEL", protocolId: "q-references" },
     sequel: { field: "PROPERTY", value: "SEQUEL", protocolId: "q-property" },
@@ -93,7 +131,7 @@
       value: '"WEIRD" (AUTISTIC)',
       protocolId: "d-weird",
     },
-    incomeLow: { field: "INCOME", value: "<$100,000", protocolId: "d-income" },
+    incomeLow: { field: "INCOME", value: "$64,000", protocolId: "d-income" },
     artsy: {
       field: "CREATIVE AMBITION",
       value: "ARTSY-FARTSY",
@@ -160,14 +198,14 @@
       kind: "human",
       name: "Bartholomew Vane",
       role: "VP of Synergy",
-      traits: ["sociopath", "ivy", "incomeHigh", "technical"],
+      traits: ["sociopath", "ivy", { id: "incomeHigh", value: "$1,420,000" }, "technical"],
     },
     {
       id: "IN-0102",
       kind: "human",
       name: "Mona Reyes",
       role: "Community Outreach Coordinator",
-      traits: ["wellAdjusted", "feminism", "technical", "incomeLow"],
+      traits: ["wellAdjusted", "feminism", "technical", { id: "incomeLow", value: "$58,000" }],
     },
     {
       id: "IN-0103",
@@ -209,7 +247,7 @@
       kind: "human",
       name: "Victoria Ashby",
       role: "VP, Human Resources",
-      traits: ["incomeHigh", "dominant", "sociopath", "overworked"],
+      traits: [{ id: "incomeHigh", value: "$1,650,000" }, "dominant", "sociopath", "overworked"],
     },
     {
       id: "IN-0109",
@@ -251,14 +289,14 @@
       kind: "human",
       name: "Rex Calloway",
       role: "Director of Operations",
-      traits: ["incomeHigh", "dominant", "sociopath", "lawsuits"],
+      traits: [{ id: "incomeHigh", value: "$3,200,000" }, "dominant", "sociopath", "lawsuits"],
     },
     {
       id: "IN-0115",
       kind: "human",
       name: "Dr. Helen Brooks",
       role: "Visiting Professor of Ethics",
-      traits: ["professor", "leftist", "technical", "wellAdjusted", "incomeLow"],
+      traits: ["professor", "leftist", "technical", "wellAdjusted", { id: "incomeLow", value: "$72,000" }],
     },
     {
       id: "IN-0116",
@@ -293,14 +331,14 @@
       kind: "human",
       name: "Dr. Elias Finch",
       role: "Tenured Professor of Economics",
-      traits: ["professor", "incomeHigh", "dominant", "wellAdjusted"],
+      traits: ["professor", { id: "incomeHigh", value: "$1,180,000" }, "dominant", "wellAdjusted"],
     },
     {
       id: "IN-0121",
       kind: "human",
       name: "Brett Halpern",
       role: "Senior Analyst",
-      traits: ["incomeHigh", "sociopath", "warmBody", "badTaste"],
+      traits: [{ id: "incomeHigh", value: "$1,050,000" }, "sociopath", "warmBody", "badTaste"],
     },
 
     /* ---------- Creative assets ---------- */
@@ -466,12 +504,14 @@
     time: document.querySelector("[data-hud-time]"),
     processed: document.querySelector("[data-hud-processed]"),
     correct: document.querySelector("[data-hud-correct]"),
+    errors: document.querySelector("[data-hud-errors]"),
     accuracy: document.querySelector("[data-hud-accuracy]"),
     protocolPanel: document.querySelector("[data-protocol-panel]"),
     protocolToggle: document.querySelector("[data-protocol-toggle]"),
     protocolQual: document.querySelector("[data-protocol-qualifying]"),
     protocolDisq: document.querySelector("[data-protocol-disqualifying]"),
     paper: document.querySelector("[data-paper]"),
+    portraitWrap: document.querySelector("[data-portrait-wrap]"),
     paperStamp: document.querySelector("[data-paper-stamp]"),
     fileClass: document.querySelector("[data-file-class]"),
     fileId: document.querySelector("[data-file-id]"),
@@ -526,11 +566,31 @@
 
   const formatTrait = (trait) => trait.field + ": " + trait.value;
 
+  const resolveTrait = (ref) => {
+    let id = null;
+    let overrideValue = null;
+    if (typeof ref === "string") {
+      id = ref;
+    } else if (ref && typeof ref === "object") {
+      id = ref.id;
+      if (ref.value != null) overrideValue = String(ref.value);
+    }
+    if (!id) return null;
+    const base = TRAITS[id];
+    if (!base) return null;
+    return {
+      id,
+      field: base.field,
+      value: overrideValue == null ? base.value : overrideValue,
+      protocolId: base.protocolId,
+    };
+  };
+
   const evaluationFor = (caseDef) => {
     const qualifying = [];
     const disqualifying = [];
     for (let i = 0; i < caseDef.traits.length; i++) {
-      const trait = TRAITS[caseDef.traits[i]];
+      const trait = resolveTrait(caseDef.traits[i]);
       if (!trait || !trait.protocolId) continue;
       const entry = PROTOCOL[trait.protocolId];
       if (!entry) continue;
@@ -554,14 +614,14 @@
     return "QUALIFYING: " + evaluation.qualifying.map(formatTrait).join(" / ");
   };
 
-  const ratingFor = (correct, accuracy) => {
+  const ratingFor = (correct, errors) => {
     if (state.processed === 0) return "UNPAID INTERN";
-    if (correct >= 30 && accuracy >= 0.95) return "EMPLOYEE OF THE QUARTER (TEMPORARY)";
-    if (correct >= 24 && accuracy >= 0.9) return "ASSET OF THE MONTH";
-    if (correct >= 18 && accuracy >= 0.85) return "MEETS MINIMUM EXPECTATIONS";
-    if (correct >= QUOTA_CORRECT && accuracy >= MIN_ACCURACY) return "RETAINED";
-    if (accuracy >= MIN_ACCURACY) return "UNDERPERFORMING";
-    return "LIABILITY";
+    if (errors > MAX_ERRORS) return "LIABILITY";
+    if (correct >= 30 && errors === 0) return "EMPLOYEE OF THE QUARTER (TEMPORARY)";
+    if (correct >= 24) return "ASSET OF THE MONTH";
+    if (correct >= 18) return "MEETS MINIMUM EXPECTATIONS";
+    if (correct >= QUOTA_CORRECT) return "RETAINED";
+    return "UNDERPERFORMING";
   };
 
   /* ---------- Protocol panel ---------- */
@@ -619,9 +679,9 @@
     lastTick: 0,
     timerId: 0,
     advanceTimer: 0,
-    protocolFlashTimer: 0,
     processed: 0,
     correct: 0,
+    errors: 0,
     approved: 0,
     denied: 0,
     fileNumber: 0,
@@ -658,13 +718,13 @@
     }
     if (refs.processed) refs.processed.textContent = String(state.processed);
     if (refs.correct) refs.correct.textContent = String(state.correct);
+    if (refs.errors) {
+      refs.errors.textContent = String(state.errors);
+      refs.errors.classList.toggle("is-low", state.errors > MAX_ERRORS);
+    }
     if (refs.accuracy) {
       const pct = state.processed ? Math.round((state.correct / state.processed) * 100) : null;
       refs.accuracy.textContent = pct === null ? "--" : pct + "%";
-      refs.accuracy.classList.toggle(
-        "is-low",
-        pct !== null && pct < Math.round(MIN_ACCURACY * 100)
-      );
     }
   };
 
@@ -703,38 +763,6 @@
       "paper-stamp is-visible " + (decision === "approve" ? "is-approve" : "is-deny");
   };
 
-  const highlightProtocol = (traitId, active) => {
-    const trait = TRAITS[traitId];
-    if (!trait || !trait.protocolId) return;
-    const nodes = document.querySelectorAll(
-      '.protocol-item[data-protocol-id="' + trait.protocolId + '"]'
-    );
-    nodes.forEach((node) => {
-      node.classList.toggle("is-proto-active", active);
-    });
-  };
-
-  const flashProtocol = (traitId) => {
-    const trait = TRAITS[traitId];
-    if (!trait || !trait.protocolId) return;
-    const nodes = document.querySelectorAll(
-      '.protocol-item[data-protocol-id="' + trait.protocolId + '"]'
-    );
-    if (!nodes.length) return;
-    document.querySelectorAll(".protocol-item.is-flash").forEach((node) => {
-      node.classList.remove("is-flash");
-    });
-    nodes.forEach((node) => {
-      void node.offsetWidth;
-      node.classList.add("is-flash");
-    });
-    if (state.protocolFlashTimer) window.clearTimeout(state.protocolFlashTimer);
-    state.protocolFlashTimer = window.setTimeout(() => {
-      state.protocolFlashTimer = 0;
-      nodes.forEach((node) => node.classList.remove("is-flash"));
-    }, PROTOCOL_FLASH_MS);
-  };
-
   const toggleTraitFlag = (button, traitId) => {
     if (state.phase === "ended" || state.locked) return;
     const flagged = button.classList.toggle("is-flagged");
@@ -742,12 +770,36 @@
     if (flagged) state.flags.add(traitId);
     else state.flags.delete(traitId);
     if (refs.flagCount) refs.flagCount.textContent = String(state.flags.size);
-    flashProtocol(traitId);
+  };
+
+  const renderPortrait = (caseDef) => {
+    if (!refs.portraitWrap || !refs.paper) return false;
+    refs.portraitWrap.innerHTML = "";
+    const portraitIndex =
+      caseDef.kind === "human" ? PORTRAIT_BY_CASE[caseDef.id] : undefined;
+    const source =
+      typeof portraitIndex === "number" ? PORTRAITS[portraitIndex] : null;
+    const show = Boolean(source);
+    refs.paper.classList.toggle("has-portrait", show);
+    refs.portraitWrap.hidden = !show;
+    if (!show) return false;
+
+    const image = document.createElement("img");
+    image.className = "portrait-image";
+    image.width = 264;
+    image.height = 396;
+    image.alt = "Holographic portrait of " + caseDef.name;
+    image.src = TRANSPARENT_PIXEL;
+    image.setAttribute("data-particle-image", "");
+    image.setAttribute("data-particle-src", source);
+    refs.portraitWrap.appendChild(image);
+    return true;
   };
 
   const renderCurrent = () => {
     const caseDef = state.current;
     if (!caseDef) return;
+    const hasPortrait = renderPortrait(caseDef);
 
     if (refs.fileClass) {
       refs.fileClass.textContent = caseDef.kind === "human" ? "HUMAN ASSET" : "CREATIVE ASSET";
@@ -773,15 +825,15 @@
 
     if (refs.traits) {
       refs.traits.innerHTML = "";
-      caseDef.traits.forEach((traitId) => {
-        const trait = TRAITS[traitId];
+      caseDef.traits.forEach((traitRef) => {
+        const trait = resolveTrait(traitRef);
         if (!trait) return;
         const item = document.createElement("li");
         item.className = "trait-item";
         const button = document.createElement("button");
         button.type = "button";
         button.className = "trait";
-        button.setAttribute("data-trait-id", traitId);
+        button.setAttribute("data-trait-id", trait.id);
         button.setAttribute("aria-pressed", "false");
         const field = document.createElement("span");
         field.className = "trait-field";
@@ -791,18 +843,14 @@
         value.textContent = trait.value;
         button.appendChild(field);
         button.appendChild(value);
-        button.addEventListener("click", () => toggleTraitFlag(button, traitId));
-        button.addEventListener("pointerenter", () => highlightProtocol(traitId, true));
-        button.addEventListener("pointerleave", () => {
-          if (document.activeElement !== button) highlightProtocol(traitId, false);
-        });
-        button.addEventListener("focus", () => highlightProtocol(traitId, true));
-        button.addEventListener("blur", () => {
-          if (!button.matches(":hover")) highlightProtocol(traitId, false);
-        });
+        button.addEventListener("click", () => toggleTraitFlag(button, trait.id));
         item.appendChild(button);
         refs.traits.appendChild(item);
       });
+    }
+
+    if (hasPortrait) {
+      document.dispatchEvent(new Event("redward:pagechange"));
     }
   };
 
@@ -869,6 +917,7 @@
     const rows = [
       ["files processed", String(state.processed)],
       ["decisions compliant", String(state.correct)],
+      ["errors logged", String(state.errors)],
       ["accuracy", pct.toFixed(1) + "%"],
       ["approved assets", String(state.approved)],
       ["denied assets", String(state.denied)],
@@ -904,15 +953,15 @@
 
     const accuracy = state.processed ? state.correct / state.processed : 0;
     const pct = accuracy * 100;
-    const pass = state.correct >= QUOTA_CORRECT && accuracy >= MIN_ACCURACY;
-    const rating = ratingFor(state.correct, accuracy);
+    const pass = state.correct >= QUOTA_CORRECT && state.errors <= MAX_ERRORS;
+    const rating = ratingFor(state.correct, state.errors);
     let reason = "";
     if (!pass) {
-      const shortQuota = state.correct < QUOTA_CORRECT;
-      const lowAccuracy = accuracy < MIN_ACCURACY;
-      if (shortQuota && lowAccuracy) reason = "QUOTA + ACCURACY NOT MET";
-      else if (shortQuota) reason = "QUOTA NOT MET";
-      else reason = "ACCURACY BELOW " + Math.round(MIN_ACCURACY * 100) + "%";
+      if (state.errors > MAX_ERRORS) {
+        reason = "ACCURACY VIOLATION (" + state.errors + " ERRORS)";
+      } else {
+        reason = "QUOTA NOT MET";
+      }
     }
 
     try {
@@ -922,6 +971,7 @@
           status: pass ? "cleared" : "terminated",
           processed: state.processed,
           correct: state.correct,
+          errors: state.errors,
           accuracy: Number(pct.toFixed(1)),
           approved: state.approved,
           denied: state.denied,
@@ -940,6 +990,8 @@
       state.processed +
       " // CORRECT " +
       state.correct +
+      " // ERRORS " +
+      state.errors +
       " // ACCURACY " +
       pct.toFixed(1) +
       "% // RATING " +
@@ -1009,6 +1061,7 @@
 
     state.processed += 1;
     if (correct) state.correct += 1;
+    else state.errors += 1;
     if (decision === "approve") state.approved += 1;
     else state.denied += 1;
 
@@ -1035,6 +1088,10 @@
       () => {
         state.advanceTimer = 0;
         if (state.phase !== "playing") return;
+        if (state.errors > MAX_ERRORS) {
+          endShift();
+          return;
+        }
         if (state.timeLeft <= 0) {
           endShift();
           return;
@@ -1056,14 +1113,11 @@
       window.clearTimeout(state.advanceTimer);
       state.advanceTimer = 0;
     }
-    if (state.protocolFlashTimer) {
-      window.clearTimeout(state.protocolFlashTimer);
-      state.protocolFlashTimer = 0;
-    }
     state.phase = "ready";
     state.timeLeft = SHIFT_SECONDS * 1000;
     state.processed = 0;
     state.correct = 0;
+    state.errors = 0;
     state.approved = 0;
     state.denied = 0;
     state.fileNumber = 0;
