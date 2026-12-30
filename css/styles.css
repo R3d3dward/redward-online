@@ -328,6 +328,7 @@ strong {
 
 .page-heading {
   position: relative;
+  z-index: 40;
   isolation: isolate;
   max-width: 840px;
   margin: 0 auto clamp(38px, 5.5vw, 62px);
@@ -1345,9 +1346,11 @@ a.work-card:hover .work-media img {
 
 .testimonial-head {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 15px;
+  gap: 12px;
+  margin-bottom: 18px;
+  text-align: center;
 }
 
 .testimonial-avatar {
@@ -1366,6 +1369,7 @@ a.work-card:hover .work-media img {
   margin: 0;
   font-size: 0.96rem;
   font-weight: 800;
+  text-align: center;
 }
 
 .testimonial-role {
@@ -1376,6 +1380,7 @@ a.work-card:hover .work-media img {
   font-weight: 700;
   letter-spacing: 0.07em;
   line-height: 1.4;
+  text-align: center;
   text-transform: uppercase;
 }
 
@@ -2738,19 +2743,19 @@ body.has-player {
 }
 
 .testimonial-slide .testimonial-head {
-  margin-bottom: 20px;
-  gap: 16px;
+  margin-bottom: 24px;
+  gap: 14px;
 }
 
 .testimonial-slide .testimonial-avatar {
-  width: 144px;
-  height: 144px;
+  width: clamp(168px, 24vw, 208px);
+  height: clamp(168px, 24vw, 208px);
 }
 
 @media (max-width: 480px) {
   .testimonial-slide .testimonial-avatar {
-    width: 112px;
-    height: 112px;
+    width: 152px;
+    height: 152px;
   }
 }
 

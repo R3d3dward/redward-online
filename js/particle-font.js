@@ -43,13 +43,16 @@
   // a slot id (row * cols + col) is directly comparable across fonts.
   // perEm sets the dot density relative to the font size; emSize is the
   // rasterization resolution used to find each cell's coverage centroid.
+  // Bounds cover the widest/tallest display faces in the rotation (Fleur De
+  // Leah swashes/descenders reach ~1.64em right, -0.41em left, 0.49em below
+  // baseline), so overhanging glyphs are not clipped by the lattice.
   const DEFAULT_OPTIONS = {
     perEm: 22,
     emSize: 160,
-    xMin: -0.18,
-    xMax: 1.52,
+    xMin: -0.48,
+    xMax: 1.72,
     yMin: -1.12,
-    yMax: 0.36,
+    yMax: 0.58,
     threshold: 0.08,
   };
 

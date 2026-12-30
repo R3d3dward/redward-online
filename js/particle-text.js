@@ -137,7 +137,9 @@
       initialFont: 0,
       gridPerEm: 22,
       truncate: false,
-      paddingScale: 0.5,
+      // Generous canvas margin so swashes and descenders can overspill the
+      // heading box without clipping at the particle canvas edge.
+      paddingScale: 0.8,
       paddingMin: 24,
       observeText: false,
     },
@@ -148,7 +150,7 @@
       initialFont: 1,
       gridPerEm: 22,
       truncate: false,
-      paddingScale: 0.5,
+      paddingScale: 0.8,
       paddingMin: 24,
       observeText: false,
     },
@@ -159,7 +161,7 @@
       initialFont: 1,
       gridPerEm: 22,
       truncate: false,
-      paddingScale: 0.5,
+      paddingScale: 0.8,
       paddingMin: 24,
       observeText: false,
     },
