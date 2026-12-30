@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Assembly Console</title>
+  <meta name="description" content="Restricted node. Assemble the fragments into a complete self.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070709">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%238be3c2'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("particle-titles-loading");
+        window.setTimeout(function () {
+          if (root.classList.contains("particle-titles-ready")) return;
+          root.classList.remove("particle-titles-loading");
+        }, 4000);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/inject.css?v=20261228-36">
+  <link rel="stylesheet" href="css/assemble.css?v=20261228-36">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="crt" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">POCKETS<span class="brand-dim">//</span>ASSEMBLE</span>
+      </div>
+      <p class="node-status" aria-label="Node status: sequence idle">
+        <span class="pulse" aria-hidden="true"></span>
+        NODE 07 <span class="sep">/</span> SEQUENCE IDLE
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">ASSEMBLY NODE // SEQUENCE REQUIRED</p>
+      <h1>ASSEMBLE <span class="accent">SELF</span></h1>
+      <p class="hero-copy">Eight fragments are resident in the VAULT. Bind every component into the correct sequence to bring a complete self online. Each submission reports how many slots are correct. You have ten attempts.</p>
+    </section>
+
+    <section class="hud" aria-label="Assembly status">
+      <div class="hud-cell">
+        <span class="hud-label">ATTEMPTS</span>
+        <span class="hud-value"><span data-attempts>0</span> / 10</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">LAST SCORE</span>
+        <span class="hud-value hud-value--accent" data-last-score>—</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">SPOT CHECK</span>
+        <span class="hud-value"><span data-spots-left>4</span> / 4</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">MONITOR</span>
+        <span class="hud-value"><span data-monitors-left>1</span> / 1</span>
+      </div>
+    </section>
+
+    <section class="assembly-grid" aria-label="Self assembly workspace">
+      <div class="panel sequence-panel">
+        <header class="panel-head">
+          <h2>SEQUENCE BUFFER</h2>
+          <button class="text-btn" type="button" data-reset>PURGE / RESET</button>
+        </header>
+        <div class="sequence-body">
+          <ol class="slots" data-slots role="list"></ol>
+          <div class="submit-row">
+            <p class="sequence-hint" data-sequence-hint>Assign all eight components to submit a sequence.</p>
+            <button class="submit-btn" type="button" data-submit disabled>SUBMIT SEQUENCE</button>
+          </div>
+          <p class="assembly-status" data-status role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <aside class="panel bank-panel" aria-label="Components and diagnostic tools">
+        <header class="panel-head">
+          <h2>COMPONENT BANK</h2>
+          <span class="panel-meta" data-bank-count>8 remaining</span>
+        </header>
+        <ul class="component-bank" data-bank role="list"></ul>
+
+        <div class="abilities">
+          <p class="abilities-title">DIAGNOSTIC TOOLS</p>
+          <div class="ability-grid">
+            <button class="ability-btn" type="button" data-tool="spot" aria-pressed="false">
+              <span class="ability-name">SPOT CHECK</span>
+              <span class="ability-meta"><span data-spots-left>4</span> / 4 USES</span>
+              <span class="ability-desc">Verify whether one slot is right or wrong, right now.</span>
+            </button>
+            <button class="ability-btn" type="button" data-tool="monitor" aria-pressed="false">
+              <span class="ability-name">PERMANENT MONITOR</span>
+              <span class="ability-meta"><span data-monitors-left>1</span> / 1 USE</span>
+              <span class="ability-desc">Attach to a slot for the rest of the game; it reports right or wrong live.</span>
+            </button>
+          </div>
+          <p class="ability-hint" data-ability-hint>Select a tool, then choose a slot. Tools do not cost attempts.</p>
+        </div>
+      </aside>
+    </section>
+
+    <section class="panel trials-panel" aria-label="Submission history">
+      <header class="panel-head">
+        <h2>TRIAL LOG</h2>
+        <span class="panel-meta" data-trials-meta>NO SUBMISSIONS</span>
+      </header>
+      <ol class="trials" data-trials role="list"></ol>
+    </section>
+
+    <section class="win-panel" data-win hidden>
+      <p class="win-eyebrow">ASSEMBLY COMPLETE // 8 OF 8 COMPONENTS</p>
+      <h2 class="win-title" data-win-title tabindex="-1">SELF <span class="accent">ONLINE</span></h2>
+      <p class="win-stats" data-win-stats></p>
+      <pre class="win-log" data-win-log><span class="win-log-cmd">&gt; assemble --target SELF --components 8/8</span>
+<span class="win-log-ok">[ok]</span> 01 EXTERNAL_STIMULI .......... bound
+<span class="win-log-ok">[ok]</span> 02 INTEROCEPTION ............. bound
+<span class="win-log-ok">[ok]</span> 03 SENSORY_PROCESSING ........ bound
+<span class="win-log-ok">[ok]</span> 04 ATTENTION_ACCESS .......... bound
+<span class="win-log-ok">[ok]</span> 05 WORKING_MEMORY ............ bound
+<span class="win-log-ok">[ok]</span> 06 MOTIVATIONAL_DRIVERS ...... bound
+<span class="win-log-ok">[ok]</span> 07 IPSEITY_AGENCY ............ bound
+<span class="win-log-ok">[ok]</span> 08 METACOGNITIVE_STAGING ..... bound
+<span class="win-log-ok">[ok]</span> self_online ................. CONFIRMED
+<span class="win-log-ok">[ok]</span> uplink ...................... live</pre>
+      <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+    </section>
+
+    <section class="win-panel win-panel--failed" data-fail hidden>
+      <p class="win-eyebrow">ASSEMBLY ABORTED // 10 OF 10 ATTEMPTS</p>
+      <h2 class="win-title" data-fail-title tabindex="-1">ASSEMBLY <span class="accent">FAILED</span></h2>
+      <p class="win-stats" data-fail-stats></p>
+      <pre class="win-log" data-fail-log><span class="win-log-cmd">&gt; assemble --target SELF --attempts 10/10</span>
+<span class="win-log-err">[err]</span> sequence integrity .......... REJECTED
+<span class="win-log-err">[err]</span> self_online ................. ERROR
+<span class="win-log-err">[err]</span> container ................... collapsed
+<span class="win-log-err">[err]</span> fragments ................... scattered
+<span class="win-log-err">[err]</span> uplink ...................... terminated
+<span class="win-log-err">[err]</span> receipt ..................... ERR:value=MISSING</pre>
+      <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+    </section>
+
+    <noscript>
+      <p class="noscript-note">This console requires JavaScript. The assembly buffer is locked without it.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>POCKETS // ASSEMBLE <span class="sep">/</span> internal build 0.8.0 <span class="sep">/</span> nothing here is real, probably</p>
+      <a class="back-link" href="../">&larr; back to injection</a>
+    </div>
+  </footer>
+
+  <script src="../../js/particle-font.js?v=20261228-36" defer></script>
+  <script src="../../js/particle-text.js?v=20261228-36" defer></script>
+  <script src="../js/particles.js?v=20261228-36" defer></script>
+  <script src="js/assemble.js?v=20261228-36" defer></script>
+</body>
+</html>

@@ -31,6 +31,7 @@ redward-online/
 ├── wrangler.jsonc            Workers static-assets config (asset dir, 404 handling)
 ├── .assetsignore             Keeps repo-only files (README, docs, tools, .git) out of the upload
 ├── inject/                  Hidden ARG page (served at /inject/): data-injection puzzle
+│   └── assemble/            Second game (served at /inject/assemble/): self-assembly mastermind
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -84,6 +85,17 @@ Wiring and access:
 - Narrative is delivered diegetically: the operation is called **data injection**, and the hero copy mentions only that each packet contains one fragment of a digital engram. The win panel is a terminal log rather than prose: it lists each `*.frag` injected, `injection status ... COMPLETE`, `engram_4c1a ... assembled`, `instance boot ... uplink live`, `profile ... minor / unnamed`, `vault residents ... 1 -> 2`, `outbound relay ... denied`, and `receipt ... MISTER_POCKETS` — hints that each assembled engram traps another kid online. The intercept log mirrors it (`Manifest: 8 fragments — 1 engram.`, `INJECTION COMPLETE — ... Engram_4c1a is resident.`).
 - Failure mode: an illegal transfer (no AUTHKEY or a rule violation) increments a watchdog counter; the 10th illegal transfer shows a red `INJECTION FAILED` panel whose log purges all eight `*.frag` files and reports `engram_4c1a` corrupted, uplink cancelled, `profile minor / unnamed / purged`, `vault residents 1 -> 1`, outbound relay terminated, and `receipt ERR:value=MISSING`. The illegal count persists with the session, and failure clears the saved session.
 - Preview locally from the repo root and open <http://localhost:8000/inject/>.
+
+#### Second game: self assembly (`/inject/assemble/`)
+
+Winning data injection reveals an **ASSEMBLE SELF** button in the success panel, which opens the second game at `redward.online/inject/assemble/`. It is a mastermind-style ordering puzzle: bind eight unique components into the correct sequence to bring a complete self online. The components are `external` (`EXT`, External Stimuli Signaling), `intero` (`INT`, Interoceptive Signaling), `sensory` (`SEN`, Sensory Signal Processing / Interpretation), `attention` (`ATT`, Attention / Access System), `ipseity` (`IPS`, Ipseity / Agency Complex), `memory` (`MEM`, Working Memory), `meta` (`MET`, Metacognitive Staging), and `motivation` (`MOT`, Motivational Drivers). The secret sequence is `SECRET` at the top of `inject/assemble/js/assemble.js`: external → intero → sensory → attention → memory → motivation → ipseity → meta.
+
+- Each submission must fill all eight slots. The result reports only how many slots are correct, displayed as eight color-coded lights (mint = right, red = wrong) in the trial log alongside a compact code sequence; it does not reveal which slots matched.
+- Players have ten submissions max. Solving it shows the green `SELF ONLINE` panel; the tenth wrong submission fails with a red `ASSEMBLY FAILED` panel.
+- Two limited-use diagnostic tools are available and do not consume attempts: **spot check** (4 uses) verifies the current component in one slot and shows a `SPOT RIGHT/WRONG` badge until that slot changes; **permanent monitor** (1 use) attaches to a slot for the rest of the session and shows a live `MON RIGHT/WRONG/WAIT` badge as the slot's component changes.
+- Progress persists under `redward-assemble-v1` (placement, guesses, spot checks, monitored slots, remaining tool charges, and won/failed status) and reloads into the current state; PURGE / RESET and RUN AGAIN clear it.
+- The page reuses `inject/css/inject.css` and `inject/js/particles.js` and loads the shared particle-title system (`../../js/particle-font.js`, `../../js/particle-text.js`), so `ASSEMBLE SELF`, `SELF ONLINE`, and `ASSEMBLY FAILED` use the rotating particle fonts. Constants to tune live at the top of `inject/assemble/js/assemble.js`: `SECRET`, `MAX_ATTEMPTS`, `SPOT_CHECK_USES`, and `MONITOR_USES`.
+- Preview locally at <http://localhost:8000/inject/assemble/>.
 
 ### Custom domain error: "already has externally managed DNS records"
 
