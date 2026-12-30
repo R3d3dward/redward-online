@@ -9,51 +9,59 @@
   const COMPONENTS = [
     {
       id: "external",
-      code: "EXTERNAL_STIMULI",
       short: "EXT",
       name: "External Stimuli Signaling",
+      description: "Reads changes in the world outside the body and carries them inward.",
+      icon: "external",
     },
     {
       id: "intero",
-      code: "INTEROCEPTION",
       short: "INT",
       name: "Interoceptive Signaling",
+      description: "Monitors the body's internal state: heartbeat, breath, temperature, and pressure.",
+      icon: "intero",
     },
     {
       id: "sensory",
-      code: "SENSORY_PROCESSING",
       short: "SEN",
       name: "Sensory Signal Processing / Interpretation",
+      description: "Turns raw sensory input into structured perceptions the system can use.",
+      icon: "sensory",
     },
     {
       id: "attention",
-      code: "ATTENTION_ACCESS",
       short: "ATT",
       name: "Attention / Access System",
+      description: "Selects which signals reach awareness and blocks the rest at the gate.",
+      icon: "attention",
     },
     {
       id: "ipseity",
-      code: "IPSEITY_AGENCY",
       short: "IPS",
       name: "Ipseity / Agency Complex",
+      description: "Maintains the sense of being a self who authors its own actions.",
+      icon: "ipseity",
     },
     {
       id: "memory",
-      code: "WORKING_MEMORY",
       short: "MEM",
       name: "Working Memory",
+      description: "Holds a small set of active representations online while they are needed.",
+      icon: "memory",
     },
     {
       id: "meta",
-      code: "METACOGNITIVE_STAGING",
       short: "MET",
       name: "Metacognitive Staging",
+      description: "Monitors and evaluates the system's own thinking so it can adjust its strategy.",
+      icon: "meta",
     },
     {
       id: "motivation",
-      code: "MOTIVATIONAL_DRIVERS",
       short: "MOT",
       name: "Motivational Drivers",
+      description: "Sets goals, assigns value, and pushes the system toward action.",
+      icon: "motivation",
     },
   ];
 
@@ -72,7 +80,7 @@
   const COMPONENT_BY_ID = new Map(COMPONENTS.map((component) => [component.id, component]));
   const SLOT_COUNT = 8;
   const MAX_ATTEMPTS = 10;
-  const SPOT_CHECK_USES = 4;
+  const SPOT_CHECK_USES = 2;
   const MONITOR_USES = 1;
   const STORAGE_KEY = "redward-assemble-v1";
 
@@ -225,6 +233,18 @@
     }
   };
 
+  const makeFragmentIcon = (iconId) => {
+    if (window.FragmentIcons && typeof window.FragmentIcons.createCanvas === "function") {
+      return window.FragmentIcons.createCanvas(iconId);
+    }
+    const canvas = document.createElement("canvas");
+    canvas.className = "fragment-icon";
+    canvas.width = 120;
+    canvas.height = 120;
+    canvas.setAttribute("aria-hidden", "true");
+    return canvas;
+  };
+
   const renderSlots = () => {
     if (!slotsEl) return;
     slotsEl.textContent = "";
@@ -247,11 +267,16 @@
       );
 
       button.appendChild(el("span", "slot-index", String(index + 1).padStart(2, "0")));
+      if (component) {
+        button.appendChild(makeFragmentIcon(component.icon));
+      } else {
+        button.appendChild(el("span", "fragment-icon fragment-icon--empty"));
+      }
 
       const body = el("span", "slot-body");
       if (component) {
-        body.appendChild(el("span", "slot-code", component.code));
         body.appendChild(el("span", "slot-name", component.name));
+        body.appendChild(el("span", "slot-desc", component.description));
       } else {
         body.appendChild(el("span", "slot-empty", "[ unassigned ]"));
       }
@@ -308,8 +333,11 @@
       );
       button.classList.toggle("is-selected", isSelected);
       button.setAttribute("aria-pressed", String(isSelected));
-      button.appendChild(el("span", "component-code", component.code));
-      button.appendChild(el("span", "component-name", component.name));
+      button.appendChild(makeFragmentIcon(component.icon));
+      const body = el("span", "component-body");
+      body.appendChild(el("span", "component-name", component.name));
+      body.appendChild(el("span", "component-desc", component.description));
+      button.appendChild(body);
       li.appendChild(button);
       bankEl.appendChild(li);
     });
@@ -470,6 +498,9 @@
     renderHud();
     renderTrials();
     renderOutcome();
+    if (window.FragmentIcons && typeof window.FragmentIcons.refresh === "function") {
+      window.FragmentIcons.refresh();
+    }
   };
 
   const setStatusMessage = (text, tone) => {

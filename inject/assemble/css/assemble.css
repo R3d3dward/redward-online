@@ -33,7 +33,7 @@
   width: 100%;
   min-height: 68px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   align-items: start;
   gap: 8px;
   padding: 10px 11px;
@@ -97,7 +97,7 @@
   min-width: 0;
 }
 
-.slot-code {
+.slot-name {
   color: var(--ink);
   font-size: 0.64rem;
   letter-spacing: 0.07em;
@@ -105,7 +105,7 @@
   overflow-wrap: anywhere;
 }
 
-.slot-name {
+.slot-desc {
   color: var(--muted);
   font-size: 0.56rem;
   line-height: 1.5;
@@ -118,6 +118,24 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   padding-top: 2px;
+}
+
+.fragment-icon {
+  display: block;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin-top: 2px;
+  filter: drop-shadow(0 0 5px rgba(255, 132, 114, 0.45));
+}
+
+.fragment-icon--empty {
+  width: 48px;
+  height: 48px;
+  border: 1px dashed var(--line);
+  border-radius: 50%;
+  opacity: 0.5;
+  filter: none;
 }
 
 .slot-diagnostics {
@@ -273,10 +291,11 @@
 
 .component {
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 9px 10px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  padding: 10px;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: rgba(13, 13, 18, 0.72);
@@ -291,6 +310,12 @@
   border-color: rgba(255, 129, 122, 0.45);
 }
 
+.component .fragment-icon {
+  width: 42px;
+  height: 42px;
+  margin-top: 0;
+}
+
 .component.is-selected {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -301,18 +326,26 @@
   opacity: 0.72;
 }
 
-.component-code {
+.component-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.component-name {
   color: var(--ink);
-  font-size: 0.62rem;
-  letter-spacing: 0.08em;
+  font-size: 0.64rem;
+  letter-spacing: 0.06em;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.component-name {
+.component-desc {
   color: var(--muted);
   font-size: 0.56rem;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .abilities {
