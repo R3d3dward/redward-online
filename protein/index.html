@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>High-Entropy Protein Synthesis</title>
+  <meta name="description" content="Restricted node. Rotate the candidate fold until it matches the resident silhouette.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070709">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ff817a'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Astloch:wght@700&family=Bodoni+Moda:wght@700&family=Fleur+De+Leah&family=IBM+Plex+Mono:wght@400;500;600&family=Kings&family=Manufacturing+Consent&family=Nabla&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=Sankofa+Display&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("particle-titles-loading");
+        window.setTimeout(function () {
+          if (root.classList.contains("particle-titles-ready")) return;
+          root.classList.remove("particle-titles-loading");
+        }, 4000);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../inject/css/inject.css?v=20261228-47">
+  <link rel="stylesheet" href="css/protein.css?v=20261228-47">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="crt" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">POCKETS<span class="brand-dim">//</span>SYNTH</span>
+      </div>
+      <p class="node-status" aria-label="Node status: synthesis chamber active">
+        <span class="pulse" aria-hidden="true"></span>
+        NODE 07 <span class="sep">/</span> CHAMBER ACTIVE
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">HIGH-ENTROPY PROTEIN SYNTHESIS // FOLD TARGET LOCKED</p>
+      <h1>PROTEIN <span class="accent">SYNTHESIS</span></h1>
+      <section class="leak-window panel" aria-label="Leaked synthesis directive">
+        <header class="panel-head leak-head">
+          <span class="leak-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <h2>LEAKED SYNTHESIS DIRECTIVE // CHAPERONE</h2>
+          <span class="panel-meta">FOLD 07-C</span>
+        </header>
+        <div class="leak-body">
+          <p class="leak-line"><span class="leak-tag leak-tag--accent">TARGET</span><span class="leak-text">A high-entropy carrier is misfolded. Align the <strong>candidate fold</strong> with the <strong>resident silhouette</strong> in the chamber.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--mint">AXES</span><span class="leak-text">Rotate on <strong>X</strong>, <strong>Y</strong>, and <strong>Z</strong> in <strong>5&deg; increments</strong>. Only the silhouette is published; the target angles are withheld.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--amber">LOCK</span><span class="leak-text">When all three axes match the resident fold exactly, synthesis locks and the carrier payload is stabilized.</span></p>
+        </div>
+      </section>
+    </section>
+
+    <section class="hud protein-hud" aria-label="Fold status">
+      <div class="hud-cell">
+        <span class="hud-label">AXIS X</span>
+        <span class="hud-value" data-hud-x>0&deg;</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">AXIS Y</span>
+        <span class="hud-value" data-hud-y>0&deg;</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">AXIS Z</span>
+        <span class="hud-value" data-hud-z>0&deg;</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">FOLD</span>
+        <span class="hud-value hud-value--accent protein-hud-status" data-hud-status>SEEKING</span>
+      </div>
+    </section>
+
+    <section class="protein-layout" aria-label="Protein synthesis workspace">
+      <section class="panel protein-stage-panel" data-stage-panel>
+        <header class="panel-head">
+          <h2>SYNTHESIS CHAMBER</h2>
+          <span class="panel-meta" data-chamber-meta>RESIDENT FOLD // UNRESOLVED</span>
+        </header>
+        <div class="protein-stage" data-stage>
+          <canvas class="protein-canvas" data-canvas role="img" aria-label="Candidate protein fold overlaid on the resident silhouette"></canvas>
+          <div class="protein-legend" aria-hidden="true">
+            <span><i class="legend-dot legend-dot--ghost"></i>RESIDENT</span>
+            <span><i class="legend-dot legend-dot--live"></i>CANDIDATE</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel protein-control-panel" aria-label="Rotation controls">
+        <header class="panel-head">
+          <h2>ROTATION CONTROL</h2>
+          <span class="panel-meta">STEP 5&deg; // MOVES <span data-moves>00</span></span>
+        </header>
+        <div class="protein-controls">
+          <div class="axis-control">
+            <div class="axis-label"><span class="axis-key axis-key--x" aria-hidden="true">X</span><span>Pitch</span></div>
+            <div class="axis-buttons">
+              <button class="axis-btn" type="button" data-axis="x" data-delta="-5" aria-label="Rotate X negative 5 degrees">&minus;5&deg;</button>
+              <button class="axis-btn" type="button" data-axis="x" data-delta="5" aria-label="Rotate X positive 5 degrees">+5&deg;</button>
+            </div>
+          </div>
+          <div class="axis-control">
+            <div class="axis-label"><span class="axis-key axis-key--y" aria-hidden="true">Y</span><span>Yaw</span></div>
+            <div class="axis-buttons">
+              <button class="axis-btn" type="button" data-axis="y" data-delta="-5" aria-label="Rotate Y negative 5 degrees">&minus;5&deg;</button>
+              <button class="axis-btn" type="button" data-axis="y" data-delta="5" aria-label="Rotate Y positive 5 degrees">+5&deg;</button>
+            </div>
+          </div>
+          <div class="axis-control">
+            <div class="axis-label"><span class="axis-key axis-key--z" aria-hidden="true">Z</span><span>Roll</span></div>
+            <div class="axis-buttons">
+              <button class="axis-btn" type="button" data-axis="z" data-delta="-5" aria-label="Rotate Z negative 5 degrees">&minus;5&deg;</button>
+              <button class="axis-btn" type="button" data-axis="z" data-delta="5" aria-label="Rotate Z positive 5 degrees">+5&deg;</button>
+            </div>
+          </div>
+          <p class="protein-hint">Q / E &rarr; X &nbsp; A / D &rarr; Y &nbsp; W / S &rarr; Z</p>
+          <p class="protein-status" data-status role="status" aria-live="polite">CANDIDATE // X 0&deg; Y 0&deg; Z 0&deg; &mdash; align with the resident silhouette.</p>
+          <button class="text-btn protein-reset" type="button" data-reset>RESET FOLD</button>
+        </div>
+      </aside>
+    </section>
+
+    <section class="win-panel" data-win hidden>
+      <p class="win-eyebrow">SYNTHESIS COMPLETE // 3 OF 3 AXES LOCKED</p>
+      <h2 class="win-title" data-win-title tabindex="-1">PROTEIN <span class="accent">SYNTHESIZED</span></h2>
+      <p class="win-stats" data-win-stats></p>
+      <pre class="win-log" data-win-log><span class="win-log-cmd">&gt; synth --target FOLD_07C --status LOCKED</span>
+<span class="win-log-ok">[ok]</span> x_axis ....................... LOCKED
+<span class="win-log-ok">[ok]</span> y_axis ....................... LOCKED
+<span class="win-log-ok">[ok]</span> z_axis ....................... LOCKED
+<span class="win-log-ok">[ok]</span> conformation ................. MATCH
+<span class="win-log-ok">[ok]</span> engram carrier ............... stabilized
+<span class="win-log-ok">[ok]</span> payload ...................... released
+<span class="win-log-ok">[ok]</span> synthesis status ............. COMPLETE</pre>
+      <div class="win-actions">
+        <a class="text-btn win-assemble" href="../services.html">RETURN TO USERSPACE &rarr;</a>
+        <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+      </div>
+    </section>
+
+    <noscript>
+      <p class="noscript-note">This console requires JavaScript. The synthesis chamber is dark without it.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>POCKETS // SYNTH <span class="sep">/</span> internal build 1.0.0 <span class="sep">/</span> nothing here is real, probably</p>
+      <a class="back-link" href="../services.html">&larr; back to userspace</a>
+    </div>
+  </footer>
+
+  <script src="../js/particle-font.js?v=20261228-47" defer></script>
+  <script src="../js/particle-text.js?v=20261228-47" defer></script>
+  <script src="../inject/js/particles.js?v=20261228-47" defer></script>
+  <script src="js/protein.js?v=20261228-47" defer></script>
+</body>
+</html>

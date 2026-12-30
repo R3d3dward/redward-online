@@ -3,5 +3,6 @@ Allow: /
 Disallow: /inject/
 Disallow: /assemble/
 Disallow: /exfil/
+Disallow: /protein/
 
 Sitemap: https://redward.online/sitemap.xml
