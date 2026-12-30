@@ -83,6 +83,7 @@
   const SPOT_CHECK_USES = 2;
   const MONITOR_USES = 1;
   const STORAGE_KEY = "redward-assemble-v1";
+  const COMPLETE_KEY = "redward-assemble-complete";
 
   /* ---------- DOM ---------- */
 
@@ -151,6 +152,16 @@
   const clearSaved = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      /* ignore */
+    }
+  };
+
+  const markComplete = () => {
+    try {
+      if (localStorage.getItem(COMPLETE_KEY) !== "1") {
+        localStorage.setItem(COMPLETE_KEY, "1");
+      }
     } catch (error) {
       /* ignore */
     }
@@ -474,6 +485,7 @@
   const renderOutcome = () => {
     const won = status === "won";
     const failed = status === "failed";
+    if (won) markComplete();
     if (winEl) {
       const wasHidden = winEl.hidden;
       winEl.hidden = !won;
