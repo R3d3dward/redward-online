@@ -1,5 +1,5 @@
-/ /welcome 301
-/index.html /welcome 301
+/ /welcome.html 301
+/index.html /welcome.html 301
 /extract /inject/ 301
 /extract/ /inject/ 301
 /extract/* /inject/:splat 301

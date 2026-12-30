@@ -112,7 +112,10 @@
         if (matches) visibleCount += 1;
       });
 
-      if (worksGrid) worksGrid.hidden = filter === "music";
+      if (worksGrid) {
+        worksGrid.hidden = filter === "music";
+        worksGrid.dataset.filter = filter;
+      }
       if (musicSection) musicSection.hidden = !(filter === "all" || filter === "music");
 
       filterButtons.forEach((button) => {
@@ -172,27 +175,64 @@
     const lightboxImage = lightbox.querySelector("img");
     const lightboxCaption = lightbox.querySelector("figcaption");
     const closeButton = lightbox.querySelector(".lightbox-close");
+    const prevButton = lightbox.querySelector("[data-lightbox-prev]");
+    const nextButton = lightbox.querySelector("[data-lightbox-next]");
+    const triggers = Array.from(document.querySelectorAll("a[data-lightbox]"));
+    let currentIndex = -1;
 
     const closeLightbox = () => {
       if (lightbox.open) lightbox.close();
     };
 
-    document.querySelectorAll("a[data-lightbox]").forEach((trigger) => {
+    const updateNav = () => {
+      if (prevButton) prevButton.disabled = currentIndex <= 0;
+      if (nextButton) nextButton.disabled = currentIndex >= triggers.length - 1;
+    };
+
+    const showImage = (index) => {
+      const trigger = triggers[index];
+      if (!trigger) return;
+      const fullImage = trigger.getAttribute("href");
+      const innerImage = trigger.querySelector("img");
+      if (!fullImage) return;
+
+      currentIndex = index;
+      lightboxImage.src = fullImage;
+      lightboxImage.alt = (innerImage && innerImage.alt) || "";
+      lightboxCaption.textContent = trigger.dataset.caption || lightboxImage.alt || "";
+      updateNav();
+      if (!lightbox.open) lightbox.showModal();
+    };
+
+    const stepImage = (delta) => {
+      if (currentIndex < 0) return;
+      const next = currentIndex + delta;
+      if (next < 0 || next >= triggers.length) return;
+      showImage(next);
+    };
+
+    triggers.forEach((trigger, index) => {
       trigger.addEventListener("click", (event) => {
         const fullImage = trigger.getAttribute("href");
-        const innerImage = trigger.querySelector("img");
-
         if (!fullImage) return;
         event.preventDefault();
-
-        lightboxImage.src = fullImage;
-        lightboxImage.alt = (innerImage && innerImage.alt) || "";
-        lightboxCaption.textContent = trigger.dataset.caption || lightboxImage.alt || "";
-        lightbox.showModal();
+        showImage(index);
       });
     });
 
     if (closeButton) closeButton.addEventListener("click", closeLightbox);
+    if (prevButton) prevButton.addEventListener("click", () => stepImage(-1));
+    if (nextButton) nextButton.addEventListener("click", () => stepImage(1));
+
+    lightbox.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepImage(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        stepImage(1);
+      }
+    });
 
     lightbox.addEventListener("click", (event) => {
       if (event.target === lightbox) closeLightbox();
