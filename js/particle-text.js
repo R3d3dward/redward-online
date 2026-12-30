@@ -33,7 +33,8 @@
   // Tuning knobs:
   // GRID perEm must match between all fonts in a rotation so cell slots map
   // 1:1. Page titles use the dense 22 cells/em lattice; the smaller player
-  // title uses 13 cells/em so 1–2px dots stay legible at 1rem.
+  // title uses 11 cells/em with a higher dotRatio so its particles stay close
+  // to the page-heading dot size (rather than shrinking to 1px dots).
   // SPAWN_COVERAGE is the minimum glyph coverage for a cell to spawn a particle;
   // coverage scales both lifetime and brightness.
   // HOLD_DURATION / WAVE_DURATION / VORONOI_DURATION / BURN_DURATION /
@@ -87,6 +88,9 @@
   const COVERAGE_THRESHOLD = 0.08;
   const SPAWN_COVERAGE = 0.08;
   const DOT_RATIO = 0.62;
+  const DOT_RATIO_MIN = 0.2;
+  const DOT_RATIO_MAX = 0.95;
+  const MIN_DOT_CSS = 0.85;
   const BASE_ALPHA = 0.96;
   // The player track title is drawn with 1px dots at a tiny grid, so it reads
   // dimmer than page headings. It gets a small overall brightness lift plus
@@ -161,13 +165,16 @@
       selector: ".player-bar .player-track",
       fonts: PLAYER_ROTATION,
       initialFont: 0,
-      gridPerEm: 16,
+      // 11 cells/em + a higher dot ratio keeps the player title's particles
+      // near the page-heading dot size instead of shrinking to 1px dots.
+      gridPerEm: 11,
       truncate: true,
       paddingScale: 0.42,
       paddingMin: 7,
       observeText: true,
       brightness: PLAYER_BRIGHTNESS,
       sparkChance: PLAYER_SPARK_CHANCE,
+      dotRatio: 0.85,
     },
   ];
 
@@ -325,6 +332,11 @@
         Number(options.brightness) > 0 ? Number(options.brightness) : 1,
       sparkChance:
         Number(options.sparkChance) > 0 ? Number(options.sparkChance) : 0,
+      dotRatio: clamp(
+        Number(options.dotRatio) > 0 ? Number(options.dotRatio) : DOT_RATIO,
+        DOT_RATIO_MIN,
+        DOT_RATIO_MAX
+      ),
       dpr: Math.min(window.devicePixelRatio || 1, MAX_DPR),
       pitch: 3,
       baseDotSize: 2,
@@ -1061,7 +1073,7 @@
       const grid = fontA.grid;
       const perEm = grid ? grid.perEm : 22;
       state.pitch = state.fontSize / perEm;
-      const dotCss = Math.max(0.85, state.pitch * DOT_RATIO);
+      const dotCss = Math.max(MIN_DOT_CSS, state.pitch * state.dotRatio);
       state.baseDotSize = Math.max(1, Math.round(dotCss * state.dpr));
 
       state.targetFont = normalizeFontIndex(state.targetFont, fonts.length);
@@ -1518,6 +1530,7 @@
         autoMorph: true,
         brightness: config.brightness,
         sparkChance: config.sparkChance,
+        dotRatio: config.dotRatio,
       });
 
       if (!renderer) {
