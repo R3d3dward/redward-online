@@ -311,6 +311,109 @@ html.particle-titles-loading .win-title .accent,
   line-height: 1.5;
 }
 
+/* ---------- Leaked instruction window ---------- */
+
+.leak-window {
+  max-width: 860px;
+  margin: 24px 0 0;
+  background: linear-gradient(180deg, rgba(13, 13, 18, 0.92), rgba(7, 7, 9, 0.94));
+}
+
+.leak-head {
+  gap: 10px;
+}
+
+.leak-head h2 {
+  flex: 1 1 auto;
+}
+
+.leak-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.leak-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  opacity: 0.85;
+}
+
+.leak-dots span:first-child {
+  background: var(--accent);
+}
+
+.leak-dots span:nth-child(2) {
+  background: var(--amber);
+}
+
+.leak-dots span:last-child {
+  background: var(--mint);
+}
+
+.leak-body {
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.leak-line {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  font-size: 0.72rem;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.leak-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 58px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  font-size: 0.5rem;
+  letter-spacing: 0.14em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.leak-tag--accent {
+  color: var(--accent);
+  border-color: rgba(255, 129, 122, 0.4);
+  background: var(--accent-soft);
+}
+
+.leak-tag--mint {
+  color: var(--mint);
+  border-color: rgba(139, 227, 194, 0.4);
+  background: var(--mint-soft);
+}
+
+.leak-tag--amber {
+  color: var(--amber);
+  border-color: rgba(255, 208, 138, 0.38);
+  background: rgba(255, 208, 138, 0.08);
+}
+
+.leak-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.leak-text strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* ---------- HUD ---------- */
 
 .hud {
