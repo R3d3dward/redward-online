@@ -30,7 +30,7 @@ redward-online/
 ├── _headers, _redirects      Cloudflare security/cache headers + / → /welcome redirect
 ├── wrangler.jsonc            Workers static-assets config (asset dir, 404 handling)
 ├── .assetsignore             Keeps repo-only files (README, docs, tools, .git) out of the upload
-├── extract/                 Hidden ARG page (served at /extract/): data-injection puzzle
+├── inject/                  Hidden ARG page (served at /inject/): data-injection puzzle
 ├── robots.txt, sitemap.xml
 └── .gitignore
 ```
@@ -64,9 +64,9 @@ npx wrangler deploy --dry-run
 
 Custom domain: **Settings → Domains & Routes → Add → Custom domain** should list `redward.online` (and `www.redward.online` if desired). See the troubleshooting section below if you get a DNS-record error.
 
-### Hidden ARG page (`/extract/`)
+### Hidden ARG page (`/inject/`)
 
-`extract/` is a self-contained page (own `index.html`, CSS, JS) served by the main Worker at `redward.online/extract/`. Visiting `/extract` redirects to `/extract/` through Workers static-assets HTML handling. It presents a "Pockets // Inject" data-injection console and is a reskin of the classic Japanese river-crossing puzzle:
+`inject/` is a self-contained page (own `index.html`, CSS, JS) served by the main Worker at `redward.online/inject/`. Visiting `/inject` redirects to `/inject/` through Workers static-assets HTML handling; legacy `/extract` and `/extract/` URLs redirect to `/inject/` via `_redirects`. It presents a "Pockets // Inject" data-injection console and is a reskin of the classic Japanese river-crossing puzzle:
 
 - **SYSADMIN_DAEMON** (policeman, AUTHKEY): sandboxes ROGUE_WORM.
 - **ROGUE_WORM** (thief): corrupts any other packet in its buffer unless SYSADMIN_DAEMON is present.
@@ -77,12 +77,13 @@ Custom domain: **Settings → Domains & Routes → Add → Custom domain** shoul
 
 Wiring and access:
 
-- The only link from the rest of the site is the heart **icon** on the `services.html` “Personal Touch” card (`a.service-icon--secret`, `href="extract/"`, `data-no-pjax`, `data-secret-icon`); the heading itself is plain text. `data-no-pjax` tells `js/main.js` to do a normal full-page navigation instead of a PJAX swap (the console is not part of the main layout).
-- The page is `noindex`, left out of `sitemap.xml`, and the root `robots.txt` adds `Disallow: /extract/` (which doubles as a breadcrumb for players who read robots.txt).
-- Progress persists in `localStorage` under `redward-extract-v1`; the PURGE / RESET button clears it. Winning also writes a sticky `redward-extract-complete` flag that turns the services heart icon into the completed palette (white hex / black heart in dark mode, accent hex / white heart in light mode); `js/main.js` checks both keys on page init, `pageshow`, and `storage` events.
-- The hero title (`DATA INJECTION`) and the win title (`INJECTION COMPLETE`) reuse the main site's particle-text font rotation (`../js/particle-font.js` + `../js/particle-text.js`; Open Sans 800 → Pixelify Sans 700 → UnifrakturCook 700). The page sets `<html data-theme="dark">` so the shared renderer uses the dark coral palette, and `extract.js` calls `ParticleText.initPageTitles()` when the win panel transitions from hidden to visible (the target selector is `.win-panel:not([hidden]) .win-title`).
+- The only link from the rest of the site is the heart **icon** on the `services.html` “Personal Touch” card (`a.service-icon--secret`, `href="inject/"`, `data-no-pjax`, `data-secret-icon`); the heading itself is plain text. `data-no-pjax` tells `js/main.js` to do a normal full-page navigation instead of a PJAX swap (the console is not part of the main layout).
+- The page is `noindex`, left out of `sitemap.xml`, and the root `robots.txt` adds `Disallow: /inject/` (which doubles as a breadcrumb for players who read robots.txt).
+- Progress persists in `localStorage` under `redward-inject-v1` (older `redward-extract-v1` sessions migrate on load); the PURGE / RESET button clears it. Winning also writes a sticky `redward-inject-complete` flag that turns the services heart icon into the completed palette (white hex / black heart in dark mode, accent hex / white heart in light mode); `js/main.js` checks the inject keys plus legacy `redward-extract-*` keys on page init, `pageshow`, and `storage` events.
+- The hero title (`DATA INJECTION`), win title (`INJECTION COMPLETE`), and failure title (`INJECTION FAILED`) reuse the main site's particle-text font rotation (`../js/particle-font.js` + `../js/particle-text.js`; Open Sans 800 → Pixelify Sans 700 → UnifrakturCook 700). The page sets `<html data-theme="dark">` so the shared renderer uses the dark coral palette, and `inject.js` calls `ParticleText.initPageTitles()` when either outcome panel transitions from hidden to visible (the target selector is `.win-panel:not([hidden]) .win-title`).
 - Narrative is delivered diegetically: the operation is called **data injection**, and the hero copy mentions only that each packet contains one fragment of a digital engram. The win panel is a terminal log rather than prose: it lists each `*.frag` injected, `injection status ... COMPLETE`, `engram_4c1a ... assembled`, `instance boot ... uplink live`, `profile ... minor / unnamed`, `vault residents ... 1 -> 2`, `outbound relay ... denied`, and `receipt ... MISTER_POCKETS` — hints that each assembled engram traps another kid online. The intercept log mirrors it (`Manifest: 8 fragments — 1 engram.`, `INJECTION COMPLETE — ... Engram_4c1a is resident.`).
-- Preview locally from the repo root and open <http://localhost:8000/extract/>.
+- Failure mode: an illegal transfer (no AUTHKEY or a rule violation) increments a watchdog counter; the 10th illegal transfer shows a red `INJECTION FAILED` panel whose log purges all eight `*.frag` files and reports `engram_4c1a` corrupted, uplink cancelled, `profile minor / unnamed / purged`, `vault residents 1 -> 1`, outbound relay terminated, and `receipt ERR:value=MISSING`. The illegal count persists with the session, and failure clears the saved session.
+- Preview locally from the repo root and open <http://localhost:8000/inject/>.
 
 ### Custom domain error: "already has externally managed DNS records"
 

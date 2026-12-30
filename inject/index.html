@@ -23,7 +23,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/extract.css?v=20261228-35">
+  <link rel="stylesheet" href="css/inject.css?v=20261228-36">
 </head>
 <body>
   <canvas id="fx" aria-hidden="true"></canvas>
@@ -72,7 +72,7 @@
       <section class="buffer buffer--source is-linked" data-buffer="source" aria-labelledby="buffer-source-title">
         <header class="buffer-head">
           <h2 id="buffer-source-title"><span class="buffer-tag" aria-hidden="true">A</span>QUARANTINE</h2>
-          <span class="buffer-count" data-count="source">8</span>
+         <span class="buffer-count" data-count="source">8</span>
         </header>
         <ul class="packets" data-packets="source" role="list"></ul>
       </section>
@@ -87,7 +87,7 @@
             <span data-transfer-label>INITIATE TRANSFER</span>
           </button>
           <p class="bridge-auth"><span class="auth-dot" aria-hidden="true"></span>AUTHKEY REQUIRED / MAX 2 PACKETS</p>
-        </div>
+       </div>
       </section>
 
       <section class="buffer buffer--dest" data-buffer="dest" aria-labelledby="buffer-dest-title">
@@ -122,6 +122,29 @@
       <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
     </section>
 
+    <section class="win-panel win-panel--failed" data-fail hidden>
+      <p class="win-eyebrow">VAULT SEALED // FRAGMENTS PURGED</p>
+      <h2 class="win-title" data-fail-title tabindex="-1">INJECTION <span class="accent">FAILED</span></h2>
+      <p class="win-stats" data-fail-stats></p>
+      <pre class="win-log" data-fail-log><span class="win-log-cmd">&gt; purge --target VAULT --pattern *.frag</span>
+<span class="win-log-ok">[ok]</span> 01 SYSADMIN_DAEMON.frag ....... purged
+<span class="win-log-ok">[ok]</span> 02 ROGUE_WORM.frag ............ purged
+<span class="win-log-ok">[ok]</span> 03 SYNDICATE_ROOTKIT.frag ..... purged
+<span class="win-log-ok">[ok]</span> 04 CORP_AI_SUBROUTINE.frag .... purged
+<span class="win-log-ok">[ok]</span> 05 BIOMETRIC_KEY_A.frag ....... purged
+<span class="win-log-ok">[ok]</span> 06 BIOMETRIC_KEY_B.frag ....... purged
+<span class="win-log-ok">[ok]</span> 07 SYNDICATE_PAYLOAD_A.frag ... purged
+<span class="win-log-ok">[ok]</span> 08 SYNDICATE_PAYLOAD_B.frag ... purged
+<span class="win-log-err">[err]</span> injection status .............. FAILED
+<span class="win-log-err">[err]</span> engram_4c1a ................... corrupted
+<span class="win-log-err">[err]</span> uplink ....................... cancelled
+<span class="win-log-err">[err]</span> profile ...................... minor / unnamed / purged
+<span class="win-log-err">[err]</span> vault residents .............. 1 -&gt; 1
+<span class="win-log-err">[err]</span> outbound relay ............... terminated
+<span class="win-log-err">[err]</span> receipt ...................... ERR:value=MISSING</pre>
+      <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+    </section>
+
     <section class="console">
       <div class="panel log-panel">
         <header class="panel-head">
@@ -152,9 +175,9 @@
     </div>
   </footer>
 
-  <script src="../js/particle-font.js?v=20261228-34" defer></script>
-  <script src="../js/particle-text.js?v=20261228-34" defer></script>
-  <script src="js/particles.js?v=20261228-34" defer></script>
-  <script src="js/extract.js?v=20261228-36" defer></script>
+  <script src="../js/particle-font.js?v=20261228-36" defer></script>
+  <script src="../js/particle-text.js?v=20261228-36" defer></script>
+  <script src="js/particles.js?v=20261228-36" defer></script>
+  <script src="js/inject.js?v=20261228-36" defer></script>
 </body>
 </html>

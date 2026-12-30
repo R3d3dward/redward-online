@@ -853,6 +853,38 @@ html.particle-titles-loading .win-title .accent,
   color: var(--mint);
 }
 
+.win-log-err {
+  color: var(--danger);
+}
+
+.win-panel--failed {
+  border-color: rgba(255, 107, 98, 0.55);
+  background: linear-gradient(180deg, rgba(255, 107, 98, 0.1), rgba(10, 10, 13, 0.88));
+  box-shadow: 0 0 42px rgba(255, 107, 98, 0.14);
+}
+
+.win-panel--failed .win-eyebrow {
+  color: var(--danger);
+}
+
+.win-panel--failed .win-title {
+  text-shadow: 0 0 26px rgba(255, 107, 98, 0.35);
+}
+
+.win-panel--failed .win-title .accent {
+  color: var(--danger);
+}
+
+.win-panel--failed .win-log {
+  border-color: rgba(255, 107, 98, 0.4);
+}
+
+.win-panel--failed .win-log-cmd,
+.win-panel--failed .win-log-ok,
+.win-panel--failed .win-log-err {
+  color: var(--danger);
+}
+
 /* ---------- Log + manifest ---------- */
 
 .console {

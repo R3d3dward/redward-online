@@ -343,9 +343,9 @@
     });
   };
 
-  const EXTRACT_STORAGE_KEY = "redward-extract-v1";
-  const EXTRACT_COMPLETE_KEY = "redward-extract-complete";
-  const EXTRACT_PACKET_IDS = [
+  const INJECT_STORAGE_KEYS = ["redward-inject-v1", "redward-extract-v1"];
+  const INJECT_COMPLETE_KEYS = ["redward-inject-complete", "redward-extract-complete"];
+  const INJECT_PACKET_IDS = [
     "sysadmin",
     "worm",
     "rootkit",
@@ -356,15 +356,19 @@
     "payloadB",
   ];
 
-  const isExtractComplete = () => {
+  const isInjectionComplete = () => {
     try {
-      if (localStorage.getItem(EXTRACT_COMPLETE_KEY) === "1") return true;
-      const raw = localStorage.getItem(EXTRACT_STORAGE_KEY);
-      if (!raw) return false;
-      const data = JSON.parse(raw);
-      if (!data || !Array.isArray(data.dest)) return false;
-      const dest = new Set(data.dest);
-      return EXTRACT_PACKET_IDS.every((id) => dest.has(id));
+      if (INJECT_COMPLETE_KEYS.some((key) => localStorage.getItem(key) === "1")) {
+        return true;
+      }
+      return INJECT_STORAGE_KEYS.some((key) => {
+        const raw = localStorage.getItem(key);
+        if (!raw) return false;
+        const data = JSON.parse(raw);
+        if (!data || !Array.isArray(data.dest)) return false;
+        const dest = new Set(data.dest);
+        return INJECT_PACKET_IDS.every((id) => dest.has(id));
+      });
     } catch (error) {
       return false;
     }
@@ -373,7 +377,7 @@
   const initSecretIcon = () => {
     const icon = document.querySelector("[data-secret-icon]");
     if (!icon) return;
-    icon.classList.toggle("is-complete", isExtractComplete());
+    icon.classList.toggle("is-complete", isInjectionComplete());
   };
 
   const initPage = () => {
@@ -544,8 +548,8 @@
   window.addEventListener("storage", (event) => {
     if (
       event.key === null ||
-      event.key === EXTRACT_COMPLETE_KEY ||
-      event.key === EXTRACT_STORAGE_KEY
+      INJECT_COMPLETE_KEYS.includes(event.key) ||
+      INJECT_STORAGE_KEYS.includes(event.key)
     ) {
       initSecretIcon();
     }

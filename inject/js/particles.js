@@ -1,13 +1,13 @@
-/* POCKETS // EXTRACT — ambient particle field + transfer bursts.
+/* POCKETS // INJECT — ambient particle field + transfer bursts.
    Mirrors the main site's particle look (small square dots, coral glow) and
-   exposes window.ExtractFx for celebratory / error bursts around the link. */
+   exposes window.InjectFx for celebratory / error bursts around the link. */
 (function () {
   "use strict";
 
   const canvas = document.getElementById("fx");
   const ctx = canvas && typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
   if (!canvas || !ctx) {
-    window.ExtractFx = { burst() {}, celebrate() {} };
+    window.InjectFx = { burst() {}, celebrate() {} };
     return;
   }
 
@@ -213,7 +213,7 @@
     else if (reduceQuery.addListener) reduceQuery.addListener(handleMotion);
   }
 
-  window.ExtractFx = { burst: spawnBurst, celebrate };
+  window.InjectFx = { burst: spawnBurst, celebrate };
 
   resize();
   if (reduced) render(0, 0);

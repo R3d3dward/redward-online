@@ -82,8 +82,10 @@
   const byId = new Map(PACKETS.map((packet) => [packet.id, packet]));
   const MAX_QUEUE = 2;
   const OPTIMAL_TRANSFERS = 17;
-  const STORAGE_KEY = "redward-extract-v1";
-  const COMPLETE_KEY = "redward-extract-complete";
+  const MAX_ILLEGAL_MOVES = 10;
+  const STORAGE_KEY = "redward-inject-v1";
+  const LEGACY_STORAGE_KEY = "redward-extract-v1";
+  const COMPLETE_KEY = "redward-inject-complete";
 
   const BUFFER_LABEL = { source: "BUFFER A", dest: "BUFFER B" };
   const BUFFER_LONG = { source: "BUFFER A // QUARANTINE", dest: "BUFFER B // VAULT" };
@@ -119,6 +121,9 @@
   const winEl = document.querySelector("[data-win]");
   const winTitleEl = document.querySelector("[data-win-title]");
   const winStatsEl = document.querySelector("[data-win-stats]");
+  const failEl = document.querySelector("[data-fail]");
+  const failTitleEl = document.querySelector("[data-fail-title]");
+  const failStatsEl = document.querySelector("[data-fail-stats]");
 
   /* ---------- State ---------- */
 
@@ -126,6 +131,8 @@
   let linkSide = "source";
   let queue = [];
   let moves = 0;
+  let illegalMoves = 0;
+  let failed = false;
   let finished = false;
   let bootTime = Date.now();
 
@@ -139,7 +146,7 @@
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ dest: Array.from(dest), linkSide, moves })
+        JSON.stringify({ dest: Array.from(dest), linkSide, moves, illegal: illegalMoves })
       );
     } catch (error) {
       /* Storage may be unavailable; the session just won't persist. */
@@ -149,6 +156,7 @@
   const clearSaved = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch (error) {
       /* ignore */
     }
@@ -166,7 +174,12 @@
 
   const load = () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      let raw = localStorage.getItem(STORAGE_KEY);
+      let migrated = false;
+      if (!raw) {
+        raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+        migrated = Boolean(raw);
+      }
       if (!raw) return false;
       const data = JSON.parse(raw);
       if (!data || !Array.isArray(data.dest)) return false;
@@ -175,6 +188,10 @@
       dest = savedDest;
       linkSide = data.linkSide === "dest" ? "dest" : "source";
       moves = Number.isFinite(data.moves) ? Math.max(0, Math.trunc(data.moves)) : 0;
+      illegalMoves = Number.isFinite(data.illegal)
+        ? Math.max(0, Math.min(MAX_ILLEGAL_MOVES - 1, Math.trunc(data.illegal)))
+        : 0;
+      if (migrated) save();
       return true;
     } catch (error) {
       return false;
@@ -396,7 +413,11 @@
       } else if (queue.length >= MAX_QUEUE) {
         hint = "Queue full (2 / 2). Initiate the transfer, or click a queued packet to unload it.";
       }
-      if (finished) hint = "Injection complete. Purge the session to run it again.";
+      if (finished) {
+        hint = failed
+          ? "Injection failed. Purge the session to run it again."
+          : "Injection complete. Purge the session to run it again.";
+      }
       queueHintEl.textContent = hint;
       queueHintEl.classList.toggle("is-warn", queue.length >= MAX_QUEUE);
     }
@@ -408,21 +429,25 @@
     if (linkStatusEl) linkStatusEl.textContent = BUFFER_LABEL[linkSide];
   };
 
+  const initOutcomeTitles = () => {
+    if (window.ParticleText && typeof window.ParticleText.initPageTitles === "function") {
+      window.ParticleText.initPageTitles();
+    }
+  };
+
   const renderWinPanel = () => {
-    const won = dest.size === PACKETS.length;
-    finished = won;
+    const won = !failed && dest.size === PACKETS.length;
+    finished = won || failed;
     if (won) markComplete();
     if (winEl) {
       const wasHidden = winEl.hidden;
       winEl.hidden = !won;
-      if (
-        won &&
-        wasHidden &&
-        window.ParticleText &&
-        typeof window.ParticleText.initPageTitles === "function"
-      ) {
-        window.ParticleText.initPageTitles();
-      }
+      if (won && wasHidden) initOutcomeTitles();
+    }
+    if (failEl) {
+      const wasHidden = failEl.hidden;
+      failEl.hidden = !failed;
+      if (failed && wasHidden) initOutcomeTitles();
     }
     if (won && winStatsEl) {
       winStatsEl.textContent = `TRANSFERS: ${moves} / OPTIMAL: ${OPTIMAL_TRANSFERS} / FRAGMENTS: ${PACKETS.length} / ${PACKETS.length}`;
@@ -487,9 +512,44 @@
   };
 
   const burstAtBridge = (direction, tone) => {
-    if (!window.ExtractFx || !bridgeCoreEl) return;
+    if (!window.InjectFx || !bridgeCoreEl) return;
     const rect = bridgeCoreEl.getBoundingClientRect();
-    window.ExtractFx.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, direction, tone);
+    window.InjectFx.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, direction, tone);
+  };
+
+  const triggerFailure = () => {
+    failed = true;
+    finished = true;
+    dest = new Set();
+    queue = [];
+    clearSaved();
+    if (failStatsEl) {
+      failStatsEl.textContent = `TRANSFERS: ${moves} / ILLEGAL: ${illegalMoves} / FRAGMENTS PURGED: ${PACKETS.length}`;
+    }
+    addLog(
+      `INJECTION FAILED — ${illegalMoves} / ${MAX_ILLEGAL_MOVES} illegal transfers. All *.frag files purged from the VAULT.`,
+      "err"
+    );
+    renderAll();
+    if (failEl) {
+      failEl.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "center",
+      });
+      if (failTitleEl) failTitleEl.focus({ preventScroll: true });
+    }
+  };
+
+  const registerIllegalMove = () => {
+    illegalMoves += 1;
+    addLog(`ILLEGAL TRANSFER ${illegalMoves} / ${MAX_ILLEGAL_MOVES}.`, "err");
+    flashBridge();
+    burstAtBridge(0, "error");
+    if (illegalMoves >= MAX_ILLEGAL_MOVES) {
+      triggerFailure();
+    } else {
+      save();
+    }
   };
 
   /* ---------- Actions ---------- */
@@ -547,8 +607,7 @@
         `TRANSFER REFUSED — no AUTHKEY in the queue. ${movingPackets.map((p) => p.code).join(" and ")} would be sniffed on the wire.`,
         "err"
       );
-      flashBridge();
-      burstAtBridge(0, "error");
+      registerIllegalMove();
       return;
     }
 
@@ -561,8 +620,7 @@
     const violations = findViolations(nextDest);
     if (violations.length) {
       violations.forEach((text) => addLog(`${text} TRANSFER ABORTED.`, "err"));
-      flashBridge();
-      burstAtBridge(0, "error");
+      registerIllegalMove();
       return;
     }
 
@@ -584,7 +642,7 @@
     if (dest.size === PACKETS.length) {
       addLog("INJECTION COMPLETE — 8 / 8 fragments committed. Engram_4c1a is resident.", "win", "WIN");
       window.setTimeout(() => {
-        if (window.ExtractFx) window.ExtractFx.celebrate();
+        if (window.InjectFx) window.InjectFx.celebrate();
       }, 320);
       if (winEl) {
         winEl.hidden = false;
@@ -607,6 +665,12 @@
         `SESSION RESTORED — ${dest.size} / ${PACKETS.length} fragments already in the VAULT.`,
         "sys"
       );
+      if (illegalMoves > 0) {
+        addLog(
+          `WATCHDOG — ${illegalMoves} / ${MAX_ILLEGAL_MOVES} illegal transfers on record.`,
+          "sys"
+        );
+      }
     } else {
       addLog("8 fragments quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
       addLog("Manifest: 8 fragments — 1 engram.", "sys");
@@ -624,10 +688,13 @@
     queue = [];
     linkSide = "source";
     moves = 0;
+    illegalMoves = 0;
+    failed = false;
     finished = false;
     bootTime = Date.now();
     if (logEl) logEl.textContent = "";
     if (winEl) winEl.hidden = true;
+    if (failEl) failEl.hidden = true;
     renderAll();
     addLog("SESSION PURGED — buffers reset to factory defaults.", "sys");
     addLog("8 fragments quarantined in BUFFER A. Vault target: BUFFER B.", "sys");
