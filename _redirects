@@ -3,3 +3,6 @@
 /extract /inject/ 301
 /extract/ /inject/ 301
 /extract/* /inject/:splat 301
+/inject/assemble /assemble/ 301
+/inject/assemble/ /assemble/ 301
+/inject/assemble/* /assemble/:splat 301
