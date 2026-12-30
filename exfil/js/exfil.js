@@ -1,5 +1,5 @@
 /* POCKETS // EXFIL — data exfiltration inventory roguelite.
-   Ten scan checkpoints. Before each checkpoint Mr. Pockets offers a three-card
+   Ten scan checkpoints. Before each checkpoint Mr. Pockets offers a five-card
    requisition rack; the player packs files into a grid container, arranges
    around that checkpoint's scan protocol, and runs the scan. Hit the valuation
    quota from the client (MOSSAD) or burn a cover (three lives). Three identical
@@ -23,11 +23,13 @@
   const MANUAL_COST = 4;
   const REFRESH_COST = 2;
   const EXPANSION_COST = 14;
+  const OFFER_COUNT = 5;
   const SELL_RATIO = 0.35;
   const LOG_LIMIT = 80;
 
   const TAGS = {
     archive: { label: "ARCHIVE", short: "ARCH" },
+    container: { label: "CONTAINER", short: "CONT" },
     system: { label: "SYSTEM IMAGE", short: "SYS" },
     weights: { label: "MODEL WEIGHTS", short: "WGHT" },
     program: { label: "PROGRAM", short: "PROG" },
@@ -172,6 +174,122 @@
       cost: 16,
       effect: { type: "link", text: "+1 value to each adjacent scored file." },
     },
+    catalog: {
+      short: "CATALOG",
+      name: "CARD CATALOG",
+      tag: "archive",
+      w: 2,
+      h: 1,
+      value: 3,
+      cost: 6,
+      effect: { type: "tagBoost", tag: "archive", text: "Scored ARCHIVE files +1 value." },
+    },
+    crate: {
+      short: "CRATE",
+      name: "PACKING CRATE",
+      tag: "container",
+      w: 1,
+      h: 1,
+      value: 2,
+      cost: 5,
+    },
+    pallet: {
+      short: "PALLET",
+      name: "PALLET STACK",
+      tag: "container",
+      w: 2,
+      h: 1,
+      value: 4,
+      cost: 9,
+      effect: { type: "tagBoost", tag: "container", text: "Scored CONTAINER files +1 value." },
+    },
+    kali: {
+      short: "KALI",
+      name: "KALI LINUX",
+      tag: "system",
+      w: 2,
+      h: 3,
+      value: 12,
+      cost: 15,
+      effect: { type: "sizeSelf", text: "Gains +1 value per occupied cell." },
+    },
+    abbottabad: {
+      short: "MIRROR",
+      name: "MIRROR: ABBOTTABAD HDD",
+      tag: "system",
+      w: 3,
+      h: 2,
+      value: 12,
+      cost: 16,
+      effect: {
+        type: "sizeTag",
+        tag: "system",
+        per: 2,
+        text: "Scored SYSTEM IMAGE files +1 value per 2 occupied cells.",
+      },
+    },
+    ensemble: {
+      short: "ENSEMBLE",
+      name: "MODEL ENSEMBLE",
+      tag: "weights",
+      w: 2,
+      h: 2,
+      value: 6,
+      cost: 9,
+      effect: { type: "kin", text: "Gains +1 value for each other scored file sharing its type." },
+    },
+    quantized: {
+      short: "QUANTIZED",
+      name: "QUANTIZED WEIGHTS",
+      tag: "weights",
+      w: 1,
+      h: 2,
+      value: 3,
+      cost: 6,
+      effect: { type: "tagBoost", tag: "weights", text: "Scored MODEL WEIGHTS files +1 value." },
+    },
+    worm: {
+      short: "WORM",
+      name: "ROGUE WORM",
+      tag: "program",
+      shape: [[0, 0], [1, 0], [1, 1]],
+      value: 4,
+      cost: 9,
+      effect: { type: "double", text: "Scores twice." },
+    },
+    backdoor: {
+      short: "BACKDOOR",
+      name: "BACKDOOR",
+      tag: "program",
+      shape: [[0, 0], [1, 0], [2, 0], [1, 1]],
+      value: 6,
+      cost: 10,
+      effect: { type: "tagBoost", tag: "program", text: "Scored PROGRAM files +1 value." },
+    },
+    sleeper: {
+      short: "SLEEPER",
+      name: "SLEEPER AGENT",
+      tag: "identity",
+      w: 2,
+      h: 2,
+      value: 12,
+      cost: 8,
+      effect: {
+        type: "dormant",
+        turns: 2,
+        text: "Dormant: scores 0 until 2 cleared checkpoints pass with it in the container, then scores full value.",
+      },
+    },
+    handler: {
+      short: "HANDLER",
+      name: "HANDLER DOSSIER",
+      tag: "identity",
+      w: 1,
+      h: 2,
+      value: 3,
+      cost: 6,
+      effect: { type: "tagBoost", tag: "identity", text: "Scored IDENTITY files +1 value." },
+    },
   };
 
   const SKILLS = {
@@ -204,6 +322,12 @@
       tag: "identity",
       cost: 9,
       desc: "Scored IDENTITY files +1 value.",
+    },
+    packer: {
+      name: "PACKER",
+      tag: "container",
+      cost: 9,
+      desc: "Scored CONTAINER files +1 value.",
     },
   };
 
@@ -268,7 +392,7 @@
   ];
 
   const VENDOR_QUIPS = [
-    "Fresh stock. Three picks. No questions, no receipts.",
+    "Fresh stock. Five picks. No questions, no receipts.",
     "The client pays in favors. I pay in files. Everyone wins.",
     "That archive looks pristine. Shame if a scan skipped it.",
     "Level-two files are a liability this week. Just saying.",
@@ -298,6 +422,12 @@
     hudXp: document.querySelector("[data-hud-xp]"),
     grid: document.querySelector("[data-grid]"),
     gridMeta: document.querySelector("[data-grid-meta]"),
+    gridShell: document.querySelector(".grid-shell"),
+    containerPanel: document.querySelector(".container-panel"),
+    stageTrack: document.querySelector("[data-stage-track]"),
+    synergyEl: document.querySelector("[data-synergy]"),
+    valuationMeter: document.querySelector("[data-valuation-meter]"),
+    valuationFill: document.querySelector("[data-valuation-fill]"),
     itemHint: document.querySelector("[data-item-hint]"),
     itemButtons: document.querySelector("[data-item-buttons]"),
     rotateBtn: document.querySelector('[data-action="rotate"]'),
@@ -333,6 +463,10 @@
   let selectedUid = null;
   let status = { text: "", kind: "info" };
   let outcomeReady = null;
+  let scanning = false;
+  let scanFrame = 0;
+  let scanTimer = 0;
+  let verdictTimer = 0;
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -362,9 +496,46 @@
 
   const catOf = (item) => CATALOG[item.key];
 
+  const shapeCache = new Map();
+
+  const baseCellsFor = (cat) => {
+    if (Array.isArray(cat.shape)) return cat.shape.map(([x, y]) => [x, y]);
+    const cells = [];
+    for (let y = 0; y < cat.h; y++) {
+      for (let x = 0; x < cat.w; x++) cells.push([x, y]);
+    }
+    return cells;
+  };
+
+  const shapeFor = (key, rot) => {
+    const cat = CATALOG[key];
+    if (!cat) return { cells: [], w: 0, h: 0 };
+    const normalizedRot = ((toInt(rot, 0) % 4) + 4) % 4;
+    const cacheKey = `${key}:${normalizedRot}`;
+    const cached = shapeCache.get(cacheKey);
+    if (cached) return cached;
+    let cells = baseCellsFor(cat);
+    let w = 0;
+    let h = 0;
+    for (const [cx, cy] of cells) {
+      w = Math.max(w, cx + 1);
+      h = Math.max(h, cy + 1);
+    }
+    for (let r = 0; r < normalizedRot; r++) {
+      const nextW = h;
+      cells = cells.map(([cx, cy]) => [h - 1 - cy, cx]);
+      h = w;
+      w = nextW;
+    }
+    cells.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    const shape = { cells, w, h };
+    shapeCache.set(cacheKey, shape);
+    return shape;
+  };
+
   const dimsOf = (item, rot = item.rot) => {
-    const cat = catOf(item);
-    return rot ? { w: cat.h, h: cat.w } : { w: cat.w, h: cat.h };
+    const shape = shapeFor(item.key, rot);
+    return { w: shape.w, h: shape.h };
   };
 
   const levelValue = (item) => {
@@ -384,8 +555,8 @@
   };
 
   const itemCells = (item) => {
-    const d = dimsOf(item);
-    return cellsOf(item.x, item.y, d.w, d.h);
+    const shape = shapeFor(item.key, item.rot);
+    return shape.cells.map(([dx, dy]) => ({ x: item.x + dx, y: item.y + dy }));
   };
 
   const occupancyFor = (snap, ignoreUid = null) => {
@@ -400,26 +571,23 @@
   };
 
   const canPlaceFor = (snap, key, x, y, rot, ignoreUid = null) => {
-    const cat = CATALOG[key];
-    if (!cat) return false;
-    const dims = rot ? { w: cat.h, h: cat.w } : { w: cat.w, h: cat.h };
-    if (x < 0 || y < 0 || x + dims.w > snap.gridCols || y + dims.h > snap.gridRows) {
+    const shape = shapeFor(key, rot);
+    if (!shape.cells.length) return false;
+    if (x < 0 || y < 0 || x + shape.w > snap.gridCols || y + shape.h > snap.gridRows) {
       return false;
     }
     const occupied = occupancyFor(snap, ignoreUid);
-    for (const cell of cellsOf(x, y, dims.w, dims.h)) {
-      if (occupied.has(cellKey(cell.x, cell.y))) return false;
+    for (const [dx, dy] of shape.cells) {
+      if (occupied.has(cellKey(x + dx, y + dy))) return false;
     }
     return true;
   };
 
   const findPlacementFor = (snap, key) => {
-    const cat = CATALOG[key];
-    if (!cat) return null;
-    const rotations = cat.w === cat.h ? [0] : [0, 1];
+    if (!CATALOG[key]) return null;
     for (let y = 0; y < snap.gridRows; y++) {
       for (let x = 0; x < snap.gridCols; x++) {
-        for (const rot of rotations) {
+        for (let rot = 0; rot < 4; rot++) {
           if (canPlaceFor(snap, key, x, y, rot)) return { x, y, rot };
         }
       }
@@ -430,8 +598,7 @@
   const freeCellCount = (snap) => {
     let used = 0;
     for (const item of snap.items) {
-      const cat = catOf(item);
-      used += cat.w * cat.h;
+      used += shapeFor(item.key, item.rot).cells.length;
     }
     return snap.gridCols * snap.gridRows - used;
   };
@@ -512,7 +679,7 @@
 
     const offers = [];
     const usedItems = new Set();
-    for (let slot = 0; slot < 3; slot++) {
+    for (let slot = 0; slot < OFFER_COUNT; slot++) {
       let offer = null;
       if (specials.length && Math.random() < 0.3) {
         const pick = Math.floor(Math.random() * specials.length);
@@ -577,6 +744,8 @@
         x: starter.x,
         y: starter.y,
         rot: starter.rot,
+        turns: 0,
+        expanded: false,
       });
     }
     fresh.offers = generateOffersFor(fresh);
@@ -609,20 +778,28 @@
       if (Array.isArray(data.items)) {
         for (const rawItem of data.items) {
           if (!rawItem || !CATALOG[rawItem.key]) continue;
-          const cat = CATALOG[rawItem.key];
           const level = clampInt(rawItem.level, 1, 8, 1);
-          const rot = clampInt(rawItem.rot, 0, 1, 0);
+          const rot = clampInt(rawItem.rot, 0, 3, 0);
           const x = toInt(rawItem.x, -1);
           const y = toInt(rawItem.y, -1);
-          const dims = rot ? { w: cat.h, h: cat.w } : { w: cat.w, h: cat.h };
-          if (x < 0 || y < 0 || x + dims.w > cols || y + dims.h > rows) continue;
-          const cells = cellsOf(x, y, dims.w, dims.h);
+          const shape = shapeFor(rawItem.key, rot);
+          if (x < 0 || y < 0 || x + shape.w > cols || y + shape.h > rows) continue;
+          const cells = shape.cells.map(([dx, dy]) => ({ x: x + dx, y: y + dy }));
           if (cells.some((cell) => occupied.has(cellKey(cell.x, cell.y)))) continue;
           let uid = typeof rawItem.uid === "string" && rawItem.uid ? rawItem.uid : nextUniqueUid();
           if (seenUids.has(uid)) uid = nextUniqueUid();
           seenUids.add(uid);
           for (const cell of cells) occupied.add(cellKey(cell.x, cell.y));
-          items.push({ uid, key: rawItem.key, level, x, y, rot });
+          items.push({
+            uid,
+            key: rawItem.key,
+            level,
+            x,
+            y,
+            rot,
+            turns: clampInt(rawItem.turns, 0, 99, 0),
+            expanded: Boolean(rawItem.expanded),
+          });
         }
       }
 
@@ -691,7 +868,7 @@
           : [{ type: "info", text: "SESSION RESTORED." }],
         status: statusValue,
       };
-      if (restored.offers.length !== 3) {
+      if (restored.offers.length !== OFFER_COUNT) {
         restored.offers = generateOffersFor(restored);
       }
       return restored;
@@ -720,6 +897,11 @@
         const removedIds = new Set(removed.map((item) => item.uid));
         state.items = state.items.filter((item) => !removedIds.has(item.uid));
         if (selectedUid && removedIds.has(selectedUid)) selectedUid = null;
+        target.turns = Math.max(
+          toInt(target.turns, 0),
+          ...removed.map((item) => toInt(item.turns, 0))
+        );
+        target.expanded = Boolean(target.expanded || removed.some((item) => item.expanded));
         target.level += 1;
         const cat = catOf(target);
         log(
@@ -849,6 +1031,18 @@
         }
       }
 
+      if (!reason) {
+        const effect = cat.effect;
+        if (effect && effect.type === "dormant") {
+          const turns = toInt(item.turns, 0);
+          const need = effect.turns || 2;
+          if (turns < need) {
+            reason = `DORMANT ${turns}/${need} — NOT SCORING YET`;
+            reasonShort = "IDLE";
+          }
+        }
+      }
+
       info.set(item.uid, {
         item,
         cat,
@@ -861,6 +1055,7 @@
         skillBonus: 0,
         effectBonus: 0,
         mult: 1,
+        double: Boolean(cat.effect && cat.effect.type === "double"),
         total: 0,
       });
     }
@@ -900,6 +1095,16 @@
       targetEntry.effectBonus += amount;
     };
 
+    const links = [];
+    const seenLinks = new Set();
+    const addLink = (fromUid, toUid, kind) => {
+      if (!fromUid || !toUid || fromUid === toUid) return;
+      const key = `${kind}:${fromUid}:${toUid}`;
+      if (seenLinks.has(key)) return;
+      seenLinks.add(key);
+      links.push({ fromUid, toUid, kind });
+    };
+
     for (const entry of info.values()) {
       if (!entry.scored) continue;
       const effect = entry.cat.effect;
@@ -921,17 +1126,46 @@
         }
         for (const otherUid of neighbors) {
           const other = info.get(otherUid);
-          if (other && other.scored) addBonus(other, 1);
+          if (other && other.scored) {
+            addBonus(other, 1);
+            addLink(entry.item.uid, otherUid, "link");
+          }
         }
       } else if (effect.type === "row") {
         const rows = new Set(entry.cells.map((cell) => cell.y));
         for (const other of info.values()) {
           if (other.item.uid === entry.item.uid || !other.scored) continue;
-          if (other.cells.some((cell) => rows.has(cell.y))) addBonus(other, 1);
+          if (other.cells.some((cell) => rows.has(cell.y))) {
+            addBonus(other, 1);
+            addLink(entry.item.uid, other.item.uid, "row");
+          }
         }
       } else if (effect.type === "tagBoost") {
         for (const other of info.values()) {
-          if (other.scored && other.cat.tag === effect.tag) addBonus(other, 1);
+          if (other.scored && other.cat.tag === effect.tag) {
+            addBonus(other, 1);
+            addLink(entry.item.uid, other.item.uid, "tag");
+          }
+        }
+      } else if (effect.type === "kin") {
+        for (const other of info.values()) {
+          if (other.item.uid === entry.item.uid || !other.scored) continue;
+          if (other.cat.tag === entry.cat.tag) {
+            addBonus(entry, 1);
+            addLink(entry.item.uid, other.item.uid, "kin");
+          }
+        }
+      } else if (effect.type === "sizeSelf") {
+        addBonus(entry, entry.cells.length);
+      } else if (effect.type === "sizeTag") {
+        const per = effect.per || 1;
+        for (const other of info.values()) {
+          if (!other.scored || other.cat.tag !== effect.tag) continue;
+          const amount = Math.floor(other.cells.length / per);
+          if (amount > 0) {
+            addBonus(other, amount);
+            addLink(entry.item.uid, other.item.uid, "size");
+          }
         }
       }
     }
@@ -944,18 +1178,49 @@
       }
       entry.flat = entry.skillBonus + entry.effectBonus;
       entry.mult = bonusTags.get(entry.cat.tag) || 1;
-      entry.total = Math.floor((entry.base + entry.flat) * entry.mult);
-      total += entry.total;
+      let value = Math.floor((entry.base + entry.flat) * entry.mult);
+      if (entry.double) value *= 2;
+      entry.total = value;
+      total += value;
     }
 
     return {
       cp,
       rules,
       info,
+      links,
       total,
       target: cp.target,
       passed: total >= cp.target,
     };
+  };
+
+  const advanceItemTurns = () => {
+    for (const item of state.items) {
+      const cat = CATALOG[item.key];
+      const effect = cat && cat.effect;
+      if (!effect || effect.type !== "dormant") continue;
+      const need = effect.turns || 2;
+      const before = toInt(item.turns, 0);
+      if (before >= need) continue;
+      item.turns = before + 1;
+      if (item.turns >= need) {
+        log("ok", `AWAKENED // ${cat.short} L${item.level} is now active`);
+      }
+    }
+  };
+
+  const expandFromContainers = (result) => {
+    for (const item of state.items) {
+      const cat = CATALOG[item.key];
+      if (!cat || cat.tag !== "container" || item.expanded) continue;
+      const entry = result.info.get(item.uid);
+      if (!entry || !entry.scored) continue;
+      item.expanded = true;
+      const size = expandGridFor(state);
+      if (!size) continue;
+      log("ok", `CONTAINER // ${cat.short} L${item.level} expanded the container to ${size}`);
+    }
   };
 
   /* ---------- Rendering ---------- */
@@ -982,6 +1247,24 @@
     if (refs.gridMeta) {
       refs.gridMeta.textContent = `${state.gridCols} × ${state.gridRows} // ${freeCellCount(state)} CELLS FREE`;
     }
+  };
+
+  const renderStageRail = () => {
+    if (!refs.stageTrack) return;
+    const frag = document.createDocumentFragment();
+    CHECKPOINTS.forEach((cp, index) => {
+      const node = el("span", "stage-node");
+      if (state.status === "won" || index < state.checkpoint) node.classList.add("is-done");
+      else if (index === state.checkpoint) node.classList.add("is-current");
+      else node.classList.add("is-upcoming");
+      node.title = `Checkpoint ${index + 1}: ${cp.title}`;
+      frag.appendChild(node);
+    });
+    refs.stageTrack.replaceChildren(frag);
+    refs.stageTrack.setAttribute(
+      "aria-label",
+      `Checkpoint ${state.checkpoint + 1} of ${CHECKPOINTS.length}`
+    );
   };
 
   const renderGrid = (result) => {
@@ -1015,49 +1298,101 @@
 
     for (const item of state.items) {
       const cat = CATALOG[item.key];
-      const dims = dimsOf(item);
+      const shape = shapeFor(item.key, item.rot);
       const entry = result.info.get(item.uid);
       const scored = Boolean(entry && entry.scored);
-      const button = el("button", `exfil-item tag-${cat.tag}`);
-      button.type = "button";
-      button.dataset.itemUid = item.uid;
-      button.style.gridColumn = `${item.x + 1} / span ${dims.w}`;
-      button.style.gridRow = `${item.y + 1} / span ${dims.h}`;
-      if (dims.w * dims.h >= 4) button.classList.add("is-large");
-      if (selected && selected.uid === item.uid) button.classList.add("is-selected");
-      if (!scored) button.classList.add("is-unscored");
+      const wrapper = el("div", `exfil-item tag-${cat.tag}`);
+      wrapper.style.gridColumn = `${item.x + 1} / span ${shape.w}`;
+      wrapper.style.gridRow = `${item.y + 1} / span ${shape.h}`;
+      wrapper.style.setProperty("--item-w", String(shape.w));
+      wrapper.style.setProperty("--item-h", String(shape.h));
+      if (shape.cells.length >= 4) wrapper.classList.add("is-large");
+      if (selected && selected.uid === item.uid) wrapper.classList.add("is-selected");
+      if (!scored) wrapper.classList.add("is-unscored");
 
       const effectText = cat.effect ? ` // ${cat.effect.text}` : "";
       const statusText = scored
         ? `scores ${entry.total}`
         : `unscored: ${entry ? entry.reason : "unknown"}`;
-      button.title = `${cat.name} // ${TAGS[cat.tag].label} // L${item.level} // base ${levelValue(item)}${effectText} // ${statusText}`;
-      button.setAttribute(
-        "aria-label",
-        `${cat.name}, level ${item.level}, ${TAGS[cat.tag].label}, ${statusText}`
-      );
+      const title = `${cat.name} // ${TAGS[cat.tag].label} // L${item.level} // base ${levelValue(item)}${effectText} // ${statusText}`;
 
-      const top = el("span", "item-top");
-      top.appendChild(el("span", "item-level", `L${item.level}`));
-      top.appendChild(el("span", "item-score", scored ? `+${entry.total}` : "0"));
+      shape.cells.forEach(([lx, ly], index) => {
+        const part = el("button", "item-part");
+        part.type = "button";
+        part.dataset.itemUid = item.uid;
+        part.style.gridColumn = String(lx + 1);
+        part.style.gridRow = String(ly + 1);
+        part.style.setProperty(
+          "--scan-delay",
+          `${((item.y + ly) * 0.055).toFixed(2)}s`
+        );
+        part.title = title;
+        part.setAttribute(
+          "aria-label",
+          index === 0
+            ? `${cat.name}, level ${item.level}, ${TAGS[cat.tag].label}, ${statusText}`
+            : `${cat.name} cell`
+        );
 
-      const flag = el("span", "item-flag");
-      if (!scored) {
-        flag.textContent = entry && entry.reasonShort ? entry.reasonShort : "SKIP";
-        flag.classList.add("item-flag--skip");
-      } else if (entry.mult > 1) {
-        flag.textContent = `×${entry.mult}`;
-        flag.classList.add("item-flag--mult");
-      } else if (cat.effect) {
-        flag.textContent = "✦";
-        flag.classList.add("item-flag--effect");
-      }
+        if (index === 0) {
+          part.classList.add("is-primary");
+          const top = el("span", "item-top");
+          top.appendChild(el("span", "item-level", `L${item.level}`));
+          top.appendChild(el("span", "item-score", scored ? `+${entry.total}` : "0"));
+          const flag = el("span", "item-flag");
+          if (!scored) {
+            flag.textContent = entry && entry.reasonShort ? entry.reasonShort : "SKIP";
+            flag.classList.add("item-flag--skip");
+          } else if (entry.mult > 1) {
+            flag.textContent = `×${entry.mult}`;
+            flag.classList.add("item-flag--mult");
+          } else if (cat.effect) {
+            flag.textContent = "✦";
+            flag.classList.add("item-flag--effect");
+          }
+          part.append(top, el("span", "item-name", cat.short), flag);
+        }
 
-      button.append(top, el("span", "item-name", cat.short), flag);
-      frag.appendChild(button);
+        wrapper.appendChild(part);
+      });
+      frag.appendChild(wrapper);
     }
 
     refs.grid.replaceChildren(frag);
+  };
+
+  const renderSynergy = (result) => {
+    if (!refs.synergyEl) return;
+    const svgNS = "http://www.w3.org/2000/svg";
+    refs.synergyEl.setAttribute("viewBox", `0 0 ${state.gridCols} ${state.gridRows}`);
+    const frag = document.createDocumentFragment();
+    const centroidFor = (entry) => {
+      let sx = 0;
+      let sy = 0;
+      for (const cell of entry.cells) {
+        sx += cell.x + 0.5;
+        sy += cell.y + 0.5;
+      }
+      const count = Math.max(1, entry.cells.length);
+      return { x: sx / count, y: sy / count };
+    };
+
+    for (const link of result.links || []) {
+      const from = result.info.get(link.fromUid);
+      const to = result.info.get(link.toUid);
+      if (!from || !to || !from.scored || !to.scored) continue;
+      const a = centroidFor(from);
+      const b = centroidFor(to);
+      const line = document.createElementNS(svgNS, "line");
+      line.setAttribute("x1", a.x.toFixed(2));
+      line.setAttribute("y1", a.y.toFixed(2));
+      line.setAttribute("x2", b.x.toFixed(2));
+      line.setAttribute("y2", b.y.toFixed(2));
+      line.setAttribute("class", `synergy-line synergy-line--${link.kind}`);
+      line.setAttribute("vector-effect", "non-scaling-stroke");
+      frag.appendChild(line);
+    }
+    refs.synergyEl.replaceChildren(frag);
   };
 
   const renderItemActions = () => {
@@ -1071,7 +1406,7 @@
     }
     const cat = CATALOG[selected.key];
     const dims = dimsOf(selected);
-    const rotatedRot = selected.rot ? 0 : 1;
+    const rotatedRot = (toInt(selected.rot, 0) + 1) % 4;
     const canRotate = canPlaceFor(state, selected.key, selected.x, selected.y, rotatedRot, selected.uid);
     if (refs.rotateBtn) {
       refs.rotateBtn.disabled = !canRotate;
@@ -1113,11 +1448,36 @@
       estimate.classList.toggle("is-cleared", result.total >= cp.target);
       estimate.classList.toggle("is-short", result.total < cp.target);
     }
+    if (refs.valuationFill) {
+      const ratio = cp.target > 0 ? Math.min(100, (result.total / cp.target) * 100) : 100;
+      refs.valuationFill.style.width = `${ratio}%`;
+    }
+    if (refs.valuationMeter) {
+      refs.valuationMeter.classList.toggle("is-cleared", result.total >= cp.target);
+      refs.valuationMeter.classList.toggle("is-short", result.total < cp.target);
+    }
     if (refs.statusEl) {
       refs.statusEl.textContent = status.text;
       refs.statusEl.className = `scan-status${status.kind ? ` is-${status.kind}` : ""}`;
     }
-    if (refs.scanBtn) refs.scanBtn.disabled = state.status !== "playing";
+    if (refs.scanBtn) {
+      refs.scanBtn.disabled = state.status !== "playing" || scanning;
+      refs.scanBtn.textContent = scanning ? "SCANNING..." : "RUN EXFIL SCAN";
+    }
+  };
+
+  const makeShapePreview = (key) => {
+    const shape = shapeFor(key, 0);
+    const wrap = el("div", "offer-shape");
+    wrap.style.gridTemplateColumns = `repeat(${shape.w}, 9px)`;
+    wrap.style.gridTemplateRows = `repeat(${shape.h}, 9px)`;
+    const occupied = new Set(shape.cells.map(([x, y]) => `${x},${y}`));
+    for (let y = 0; y < shape.h; y++) {
+      for (let x = 0; x < shape.w; x++) {
+        wrap.appendChild(el("span", occupied.has(`${x},${y}`) ? "is-filled" : ""));
+      }
+    }
+    return wrap;
   };
 
   const renderOffers = () => {
@@ -1138,7 +1498,9 @@
         card.classList.add(`tag-${cat.tag}`);
         tagLabel = TAGS[cat.tag].label;
         title = cat.name;
-        meta = ["L1", `${cat.w}×${cat.h}`, `VALUE ${cat.value}`];
+        const shape = shapeFor(offer.key, 0);
+        meta = ["L1", `${shape.w}×${shape.h}`, `VALUE ${cat.value}`];
+        if (cat.tag === "container") meta.push("+1 CAPACITY ON CLEAR");
         if (cat.effect) effectText = cat.effect.text;
         if (!offer.bought && !findPlacementFor(state, offer.key)) {
           disabled = true;
@@ -1174,9 +1536,14 @@
         el("span", "", offer.bought ? "SOLD" : `OFFER ${String(index + 1).padStart(2, "0")}`)
       );
       card.appendChild(head);
-      card.appendChild(el("h3", "offer-name", title));
-      if (meta.length) card.appendChild(el("p", "offer-meta", meta.join(" // ")));
-      if (effectText) card.appendChild(el("p", "offer-effect", effectText));
+      const main = el("div", "offer-main");
+      if (offer.kind === "item") main.appendChild(makeShapePreview(offer.key));
+      const copy = el("div", "offer-copy");
+      copy.appendChild(el("h3", "offer-name", title));
+      if (meta.length) copy.appendChild(el("p", "offer-meta", meta.join(" // ")));
+      if (effectText) copy.appendChild(el("p", "offer-effect", effectText));
+      main.appendChild(copy);
+      card.appendChild(main);
 
       const foot = el("footer", "offer-foot");
       foot.appendChild(el("span", "offer-price", `${offer.price} CR`));
@@ -1279,7 +1646,9 @@
     if (!state) return;
     const result = evaluateScanFor(state);
     renderHud(result);
+    renderStageRail();
     renderGrid(result);
+    renderSynergy(result);
     renderItemActions();
     renderScan(result);
     renderOffers();
@@ -1291,7 +1660,7 @@
   /* ---------- Actions ---------- */
 
   const handleItemClick = (uid) => {
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || scanning) return;
     if (selectedUid === uid) {
       selectedUid = null;
     } else {
@@ -1302,7 +1671,7 @@
   };
 
   const handleCellClick = (cellData) => {
-    if (state.status !== "playing" || !selectedUid) return;
+    if (state.status !== "playing" || scanning || !selectedUid) return;
     const parts = String(cellData || "").split(",");
     const x = Number(parts[0]);
     const y = Number(parts[1]);
@@ -1328,10 +1697,10 @@
   };
 
   const handleRotate = () => {
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || scanning) return;
     const item = selectedItem();
     if (!item) return;
-    const nextRot = item.rot ? 0 : 1;
+    const nextRot = (toInt(item.rot, 0) + 1) % 4;
     if (!canPlaceFor(state, item.key, item.x, item.y, nextRot, item.uid)) {
       setStatus("ROTATION BLOCKED — MOVE IT TO OPEN SPACE FIRST.", "warn");
       render();
@@ -1344,7 +1713,7 @@
   };
 
   const handleSell = () => {
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || scanning) return;
     const item = selectedItem();
     if (!item) return;
     const cat = CATALOG[item.key];
@@ -1359,7 +1728,7 @@
   };
 
   const buyOffer = (index) => {
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || scanning) return;
     const offer = state.offers[index];
     if (!offer || offer.bought) return;
     if (state.credits < offer.price) {
@@ -1385,6 +1754,8 @@
         x: placement.x,
         y: placement.y,
         rot: placement.rot,
+        turns: 0,
+        expanded: false,
       };
       state.items.push(item);
       log(
@@ -1434,7 +1805,7 @@
   };
 
   const refreshRack = () => {
-    if (state.status !== "playing") return;
+    if (state.status !== "playing" || scanning) return;
     if (state.credits < REFRESH_COST) {
       setStatus("NOT ENOUGH CREDITS TO REFRESH.", "warn");
       render();
@@ -1450,7 +1821,7 @@
   };
 
   const buyManual = () => {
-    if (state.status !== "playing" || state.level >= MAX_LEVEL) return;
+    if (state.status !== "playing" || scanning || state.level >= MAX_LEVEL) return;
     if (state.credits < MANUAL_COST) {
       setStatus("NOT ENOUGH CREDITS.", "warn");
       render();
@@ -1496,7 +1867,7 @@
   };
 
   const buyLife = () => {
-    if (state.status !== "playing" || state.lives >= MAX_LIVES) return;
+    if (state.status !== "playing" || scanning || state.lives >= MAX_LIVES) return;
     const cost = extraLifeCost();
     if (state.credits < cost) {
       setStatus("NOT ENOUGH CREDITS.", "warn");
@@ -1512,12 +1883,9 @@
     render();
   };
 
-  const runScan = () => {
-    if (state.status !== "playing") return;
-    const result = evaluateScanFor(state);
+  const applyScanResult = (result) => {
     const cp = result.cp;
     const checkpointNumber = state.checkpoint + 1;
-    selectedUid = null;
 
     if (result.passed) {
       state.credits += cp.payout;
@@ -1526,10 +1894,13 @@
         `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} CLEARED // VALUATION ${result.total} / ${cp.target} // PAYOUT +${cp.payout} CR`
       );
       addXp(1);
+      advanceItemTurns();
+      expandFromContainers(result);
 
       if (state.checkpoint >= CHECKPOINTS.length - 1) {
         state.status = "won";
         log("ok", "EXFIL COMPLETE // CLIENT: MOSSAD // RECEIPT: PAID IN FULL");
+        setStatus("EXFIL COMPLETE — CLIENT: MOSSAD. RECEIPT PAID IN FULL.", "ok");
         markComplete();
         save();
         render();
@@ -1555,6 +1926,7 @@
     if (state.lives <= 0) {
       state.status = "failed";
       log("err", "EXFIL ABORTED // NO COVERS REMAINING // CONTAINER SEIZED");
+      setStatus("EXFIL ABORTED — NO COVERS REMAINING. CONTAINER SEIZED.", "err");
       save();
       render();
       return;
@@ -1567,7 +1939,87 @@
     render();
   };
 
+  const runScan = () => {
+    if (state.status !== "playing" || scanning) return;
+    const result = evaluateScanFor(state);
+    selectedUid = null;
+
+    if (prefersReducedMotion()) {
+      applyScanResult(result);
+      return;
+    }
+
+    scanning = true;
+    setStatus("SCANNING CONTAINER — VALUATION CHECK IN PROGRESS...", "info");
+    render();
+    if (refs.gridShell) refs.gridShell.classList.add("is-scanning");
+    if (refs.containerPanel) {
+      refs.containerPanel.classList.remove("is-verdict-clear", "is-verdict-short");
+    }
+    if (refs.scanBtn) {
+      refs.scanBtn.disabled = true;
+      refs.scanBtn.textContent = "SCANNING...";
+    }
+
+    const duration = 850;
+    const start = performance.now();
+    const tickScan = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const shown = Math.round(result.total * t);
+      if (refs.scanValue) refs.scanValue.textContent = String(shown);
+      if (refs.hudValuation) refs.hudValuation.textContent = `${shown} / ${result.target}`;
+      if (refs.valuationFill) {
+        refs.valuationFill.style.width = `${Math.min(100, (shown / Math.max(1, result.target)) * 100)}%`;
+      }
+      if (t < 1) scanFrame = requestAnimationFrame(tickScan);
+    };
+    scanFrame = requestAnimationFrame(tickScan);
+
+    const finish = () => {
+      if (!scanning) return;
+      scanning = false;
+      scanTimer = 0;
+      if (scanFrame) {
+        cancelAnimationFrame(scanFrame);
+        scanFrame = 0;
+      }
+      if (refs.gridShell) refs.gridShell.classList.remove("is-scanning");
+      if (refs.containerPanel) {
+        refs.containerPanel.classList.remove("is-verdict-clear", "is-verdict-short");
+        refs.containerPanel.classList.add(
+          result.passed ? "is-verdict-clear" : "is-verdict-short"
+        );
+      }
+      if (verdictTimer) clearTimeout(verdictTimer);
+      verdictTimer = setTimeout(() => {
+        if (refs.containerPanel) {
+          refs.containerPanel.classList.remove("is-verdict-clear", "is-verdict-short");
+        }
+        verdictTimer = 0;
+      }, 950);
+      applyScanResult(result);
+    };
+    scanTimer = setTimeout(finish, duration + 120);
+  };
+
   const resetRun = () => {
+    scanning = false;
+    if (scanFrame) {
+      cancelAnimationFrame(scanFrame);
+      scanFrame = 0;
+    }
+    if (scanTimer) {
+      clearTimeout(scanTimer);
+      scanTimer = 0;
+    }
+    if (verdictTimer) {
+      clearTimeout(verdictTimer);
+      verdictTimer = 0;
+    }
+    if (refs.gridShell) refs.gridShell.classList.remove("is-scanning");
+    if (refs.containerPanel) {
+      refs.containerPanel.classList.remove("is-verdict-clear", "is-verdict-short");
+    }
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (error) {
