@@ -389,6 +389,21 @@
     }
   };
 
+  const EXFIL_STORAGE_KEY = "redward-exfil-v1";
+  const EXFIL_COMPLETE_KEY = "redward-exfil-complete";
+
+  const isExfilComplete = () => {
+    try {
+      if (localStorage.getItem(EXFIL_COMPLETE_KEY) === "1") return true;
+      const raw = localStorage.getItem(EXFIL_STORAGE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      return Boolean(data && data.status === "won");
+    } catch (error) {
+      return false;
+    }
+  };
+
   const initSecretIcon = () => {
     const injectionComplete = isInjectionComplete();
     document.querySelectorAll("[data-secret-icon]").forEach((icon) => {
@@ -397,6 +412,10 @@
     const assemblyComplete = isAssemblyComplete();
     document.querySelectorAll("[data-assemble-icon]").forEach((icon) => {
       icon.classList.toggle("is-complete", assemblyComplete);
+    });
+    const exfilComplete = isExfilComplete();
+    document.querySelectorAll("[data-exfil-icon]").forEach((icon) => {
+      icon.classList.toggle("is-complete", exfilComplete);
     });
   };
 
@@ -571,7 +590,9 @@
       INJECT_COMPLETE_KEYS.includes(event.key) ||
       INJECT_STORAGE_KEYS.includes(event.key) ||
       event.key === ASSEMBLE_COMPLETE_KEY ||
-      event.key === ASSEMBLE_STORAGE_KEY
+      event.key === ASSEMBLE_STORAGE_KEY ||
+      event.key === EXFIL_COMPLETE_KEY ||
+      event.key === EXFIL_STORAGE_KEY
     ) {
       initSecretIcon();
     }

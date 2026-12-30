@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exfiltration Console</title>
+  <meta name="description" content="Restricted node. Exfiltrate the client's data.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#070709">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23070709'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23ffd08a'/%3E%3C/svg%3E" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Astloch:wght@700&family=Bodoni+Moda:wght@700&family=Fleur+De+Leah&family=IBM+Plex+Mono:wght@400;500;600&family=Kings&family=Manufacturing+Consent&family=Nabla&family=Open+Sans:wght@800&family=Pixelify+Sans:wght@400;500;600;700&family=Sankofa+Display&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      var root = document.documentElement;
+      if (!window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        root.classList.add("particle-titles-loading");
+        window.setTimeout(function () {
+          if (root.classList.contains("particle-titles-ready")) return;
+          root.classList.remove("particle-titles-loading");
+        }, 4000);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="../inject/css/inject.css?v=20261228-41">
+  <link rel="stylesheet" href="css/exfil.css?v=20261228-41">
+</head>
+<body>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="crt" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span class="brand-text">POCKETS<span class="brand-dim">//</span>EXFIL</span>
+      </div>
+      <p class="node-status" aria-label="Node status: exfil channel open">
+        <span class="pulse" aria-hidden="true"></span>
+        NODE 07 <span class="sep">/</span> CHANNEL OPEN
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">EXFILTRATION NODE // CLIENT: MOSSAD</p>
+      <h1>DATA <span class="accent">EXFILTRATION</span></h1>
+      <section class="leak-window panel" aria-label="Client request">
+        <header class="panel-head leak-head">
+          <span class="leak-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+          <h2>CLIENT REQUEST // MOSSAD &rarr; MR. POCKETS</h2>
+          <span class="panel-meta">PRIORITY // BLACK</span>
+        </header>
+        <div class="leak-body">
+          <p class="leak-line"><span class="leak-tag leak-tag--accent">CLIENT</span><span class="leak-text"><strong>MOSSAD</strong> needs <strong>ten checkpoints</strong> of data exfiltrated. Hit each checkpoint's <strong>valuation quota</strong> or burn a cover. You have <strong>three covers</strong>.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--mint">BROKER</span><span class="leak-text"><strong>MR. POCKETS</strong> stocks a three-offer rack before every checkpoint: files, skills, container space. Manuals, extra covers, and rack refreshes are always on the counter. No refunds.</span></p>
+          <p class="leak-line"><span class="leak-tag leak-tag--amber">SCAN</span><span class="leak-text">Pack files into the container. Each checkpoint adds a <strong>scan protocol</strong> — unscanned types, rows, columns, levels, or duplicates. Three identical files at the same level merge upward.</span></p>
+        </div>
+      </section>
+    </section>
+
+    <section class="hud exfil-hud" aria-label="Run status">
+      <div class="hud-cell">
+        <span class="hud-label">CHECKPOINT</span>
+        <span class="hud-value"><span data-hud-checkpoint>1</span> <span class="hud-dim">/ 10</span></span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">VALUATION</span>
+        <span class="hud-value hud-value--accent" data-hud-valuation>0 / 10</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">CREDITS</span>
+        <span class="hud-value" data-hud-credits>8</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">COVERS</span>
+        <span class="hud-value" data-hud-lives>3</span>
+      </div>
+      <div class="hud-cell">
+        <span class="hud-label">LEVEL</span>
+        <span class="hud-value"><span data-hud-level>1</span> <span class="hud-xp" data-hud-xp>0/2 XP</span></span>
+      </div>
+    </section>
+
+    <section class="exfil-layout" aria-label="Exfiltration workspace">
+      <div class="exfil-left">
+        <section class="panel container-panel">
+          <header class="panel-head">
+            <h2>CONTAINER</h2>
+            <span class="panel-meta" data-grid-meta>4 × 4 // 9 CELLS FREE</span>
+          </header>
+          <div class="container-body">
+            <div class="grid-shell">
+              <div class="exfil-grid" data-grid role="group" aria-label="File container grid"></div>
+            </div>
+            <div class="item-actions" data-item-actions>
+              <p class="item-hint" data-item-hint>Click a file to select it, then click a highlighted cell to move it. Press R to rotate.</p>
+              <div class="item-buttons" data-item-buttons hidden>
+                <button class="scan-btn scan-btn--ghost" type="button" data-action="rotate">ROTATE [R]</button>
+                <button class="scan-btn scan-btn--ghost" type="button" data-action="sell">SELL</button>
+                <button class="scan-btn scan-btn--ghost" type="button" data-action="deselect">DESELECT</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel scan-panel">
+          <header class="panel-head">
+            <h2>SCAN PROTOCOL</h2>
+            <span class="panel-meta" data-scan-meta>QUOTA 10</span>
+          </header>
+          <div class="scan-body">
+            <p class="scan-title" data-scan-title>CHECKPOINT 01 // FULL DISCLOSURE</p>
+            <ul class="rule-list" data-rules role="list"></ul>
+            <div class="scan-readout">
+              <p class="scan-estimate">EST. VALUATION <strong data-scan-value>0</strong> / <span data-scan-target>10</span></p>
+              <p class="scan-status" data-status role="status" aria-live="polite"></p>
+            </div>
+            <button class="scan-btn" type="button" data-scan>RUN EXFIL SCAN</button>
+          </div>
+        </section>
+      </div>
+
+      <aside class="panel vendor-panel" aria-label="Mr. Pockets requisition">
+        <header class="panel-head">
+          <h2>MR. POCKETS // REQUISITION</h2>
+          <span class="panel-meta"><span data-hud-credits-inline>8</span> CR</span>
+        </header>
+        <div class="vendor-body">
+          <p class="vendor-quip" data-vendor-quip>Fresh stock. Three picks. No questions, no receipts.</p>
+          <div class="offers" data-offers></div>
+          <div class="vendor-services">
+            <button class="service-btn" type="button" data-service="refresh">
+              <span>REFRESH RACK</span>
+              <span class="service-cost">2 CR</span>
+            </button>
+            <button class="service-btn" type="button" data-service="manual">
+              <span>FIELD MANUAL <em>+1 XP</em></span>
+              <span class="service-cost">4 CR</span>
+            </button>
+            <button class="service-btn" type="button" data-service="life">
+              <span>EXTRA COVER <em>+1 LIFE</em></span>
+              <span class="service-cost" data-life-cost>10 CR</span>
+            </button>
+          </div>
+          <div class="vendor-owned">
+            <p class="owned-title">OWNED SKILLS</p>
+            <p class="owned-list" data-owned-skills>NONE</p>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <section class="panel log-panel exfil-log-panel" aria-label="Exfiltration log">
+      <header class="panel-head">
+        <h2>EXFIL LOG</h2>
+        <button class="text-btn" type="button" data-reset>PURGE / RESET</button>
+      </header>
+      <ol class="exfil-log" data-log role="log" aria-live="polite" aria-relevant="additions"></ol>
+    </section>
+
+    <section class="win-panel" data-win hidden>
+      <p class="win-eyebrow">EXFILTRATION COMPLETE // 10 OF 10 CHECKPOINTS</p>
+      <h2 class="win-title" data-win-title tabindex="-1">DATA <span class="accent">EXFILTRATED</span></h2>
+      <p class="win-stats" data-win-stats></p>
+      <pre class="win-log" data-win-log><span class="win-log-cmd">&gt; exfil --client MOSSAD --checkpoints 10/10</span>
+<span class="win-log-ok">[ok]</span> 01-10 ....................... valuation accepted
+<span class="win-log-ok">[ok]</span> vault ....................... 0 residents
+<span class="win-log-ok">[ok]</span> payload ..................... 4.2 TiB
+<span class="win-log-ok">[ok]</span> client ...................... MOSSAD
+<span class="win-log-ok">[ok]</span> broker ...................... MR_POCKETS
+<span class="win-log-ok">[ok]</span> commission .................. 87%
+<span class="win-log-ok">[ok]</span> receipt ..................... PAID IN FULL</pre>
+      <div class="win-actions">
+        <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+      </div>
+    </section>
+
+    <section class="win-panel win-panel--failed" data-fail hidden>
+      <p class="win-eyebrow">EXFIL ABORTED // COVERS BURNED</p>
+      <h2 class="win-title" data-fail-title tabindex="-1">EXFIL <span class="accent">FAILED</span></h2>
+      <p class="win-stats" data-fail-stats></p>
+      <pre class="win-log" data-fail-log><span class="win-log-cmd">&gt; exfil --client MOSSAD --status ABORTED</span>
+<span class="win-log-err">[err]</span> covers ...................... 0
+<span class="win-log-err">[err]</span> container ................... seized
+<span class="win-log-err">[err]</span> valuation ................... SHORT
+<span class="win-log-err">[err]</span> client ...................... MOSSAD / displeased
+<span class="win-log-err">[err]</span> broker ...................... MR_POCKETS / unavailable
+<span class="win-log-err">[err]</span> receipt ..................... ERR:value=MISSING</pre>
+      <div class="win-actions">
+        <button class="text-btn win-again" type="button" data-reset>RUN AGAIN</button>
+      </div>
+    </section>
+
+    <noscript>
+      <p class="noscript-note">This console requires JavaScript. The exfil channel is dark without it.</p>
+    </noscript>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>POCKETS // EXFIL <span class="sep">/</span> internal build 0.9.0 <span class="sep">/</span> nothing here is real, probably</p>
+      <a class="back-link" href="../services.html">&larr; back to userspace</a>
+    </div>
+  </footer>
+
+  <script src="../js/particle-font.js?v=20261228-41" defer></script>
+  <script src="../js/particle-text.js?v=20261228-41" defer></script>
+  <script src="../inject/js/particles.js?v=20261228-41" defer></script>
+  <script src="js/exfil.js?v=20261228-41" defer></script>
+</body>
+</html>
