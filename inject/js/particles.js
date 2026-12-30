@@ -15,6 +15,8 @@
   const MINT = "139, 227, 194";
   const PALE = "240, 236, 232";
   const RED = "255, 107, 98";
+  // Slow ambient drift reads fine at 30fps and cuts full-screen canvas work.
+  const FRAME_INTERVAL = 1000 / 30;
 
   const reduceQuery =
     typeof window.matchMedia === "function"
@@ -117,7 +119,7 @@
   const frame = (now) => {
     rafId = 0;
     if (document.visibilityState === "hidden" || reduced) return;
-    if (lastDraw && now - lastDraw < 14) {
+    if (lastDraw && now - lastDraw < FRAME_INTERVAL) {
       rafId = window.requestAnimationFrame(frame);
       return;
     }

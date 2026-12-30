@@ -125,6 +125,9 @@
   const DRIFT_X_RATIO = 0.6;
   const DRIFT_Y_RATIO = 0.7;
   const MAX_DPR = 2;
+  // Ambient particle text does not need display-refresh cadence; 30fps
+  // keeps shimmer and font morphs smooth while halving canvas work.
+  const FRAME_INTERVAL = 1000 / 30;
 
   const TITLE_TARGETS = [
     {
@@ -247,6 +250,10 @@
     rafId = 0;
     if (document.visibilityState === "hidden") {
       lastFrameTime = 0;
+      return;
+    }
+    if (lastFrameTime && now - lastFrameTime < FRAME_INTERVAL) {
+      rafId = window.requestAnimationFrame(frame);
       return;
     }
     const dt = lastFrameTime ? Math.min(50, now - lastFrameTime) : 16.67;

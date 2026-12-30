@@ -290,6 +290,48 @@
       cost: 6,
       effect: { type: "tagBoost", tag: "identity", text: "Scored IDENTITY files +1 value." },
     },
+    ledger: {
+      short: "LEDGER",
+      name: "BANK LEDGER",
+      tag: "archive",
+      w: 1,
+      h: 2,
+      value: 2,
+      cost: 4,
+      effect: {
+        type: "credit",
+        amount: 2,
+        text: "Low valuation. Adds +2 CR when scored in a cleared checkpoint.",
+      },
+    },
+    bearer: {
+      short: "BEARER",
+      name: "BEARER BONDS",
+      tag: "archive",
+      w: 2,
+      h: 2,
+      value: 5,
+      cost: 9,
+      effect: {
+        type: "credit",
+        amount: 4,
+        text: "Low valuation. Adds +4 CR when scored in a cleared checkpoint.",
+      },
+    },
+    adapter: {
+      short: "ADAPTER",
+      name: "PROTOCOL ADAPTER",
+      tag: "program",
+      w: 1,
+      h: 1,
+      value: 2,
+      cost: 7,
+      effect: {
+        type: "adjTypes",
+        amount: 2,
+        text: "Gains +2 value for each unique file type orthogonally adjacent to it.",
+      },
+    },
   };
 
   const SKILLS = {
@@ -1099,7 +1141,9 @@
     const seenLinks = new Set();
     const addLink = (fromUid, toUid, kind) => {
       if (!fromUid || !toUid || fromUid === toUid) return;
-      const key = `${kind}:${fromUid}:${toUid}`;
+      // Line geometry is symmetric; collapse A->B and B->A duplicates.
+      const pair = fromUid < toUid ? `${fromUid}:${toUid}` : `${toUid}:${fromUid}`;
+      const key = `${kind}:${pair}`;
       if (seenLinks.has(key)) return;
       seenLinks.add(key);
       links.push({ fromUid, toUid, kind });
@@ -1167,10 +1211,35 @@
             addLink(entry.item.uid, other.item.uid, "size");
           }
         }
+      } else if (effect.type === "adjTypes") {
+        const adjacentTypes = new Map();
+        for (const cell of entry.cells) {
+          const around = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ];
+          for (const [dx, dy] of around) {
+            const otherUid = cellMap.get(cellKey(cell.x + dx, cell.y + dy));
+            if (!otherUid || otherUid === entry.item.uid) continue;
+            const other = info.get(otherUid);
+            if (!other || !other.scored) continue;
+            if (!adjacentTypes.has(other.cat.tag)) {
+              adjacentTypes.set(other.cat.tag, other.item.uid);
+            }
+          }
+        }
+        const bonus = (effect.amount || 1) * adjacentTypes.size;
+        if (bonus > 0) addBonus(entry, bonus);
+        for (const otherUid of adjacentTypes.values()) {
+          addLink(entry.item.uid, otherUid, "adj");
+        }
       }
     }
 
     let total = 0;
+    let creditBonus = 0;
     for (const entry of info.values()) {
       if (!entry.scored) {
         entry.total = 0;
@@ -1182,6 +1251,10 @@
       if (entry.double) value *= 2;
       entry.total = value;
       total += value;
+      const effect = entry.cat.effect;
+      if (effect && effect.type === "credit") {
+        creditBonus += effect.amount || 0;
+      }
     }
 
     return {
@@ -1190,6 +1263,7 @@
       info,
       links,
       total,
+      creditBonus,
       target: cp.target,
       passed: total >= cp.target,
     };
@@ -1302,6 +1376,7 @@
       const entry = result.info.get(item.uid);
       const scored = Boolean(entry && entry.scored);
       const wrapper = el("div", `exfil-item tag-${cat.tag}`);
+      wrapper.dataset.uid = item.uid;
       wrapper.style.gridColumn = `${item.x + 1} / span ${shape.w}`;
       wrapper.style.gridRow = `${item.y + 1} / span ${shape.h}`;
       wrapper.style.setProperty("--item-w", String(shape.w));
@@ -1346,6 +1421,9 @@
           } else if (entry.mult > 1) {
             flag.textContent = `×${entry.mult}`;
             flag.classList.add("item-flag--mult");
+          } else if (cat.effect && cat.effect.type === "credit") {
+            flag.textContent = `+${cat.effect.amount || 0} CR`;
+            flag.classList.add("item-flag--credit");
           } else if (cat.effect) {
             flag.textContent = "✦";
             flag.classList.add("item-flag--effect");
@@ -1420,6 +1498,27 @@
     refs.itemHint.textContent = `SELECTED: ${cat.name} // ${TAGS[cat.tag].label} // L${selected.level} // ${dims.w}×${dims.h}${cat.effect ? ` // ${cat.effect.text}` : ""}`;
   };
 
+  const renderStatus = () => {
+    if (!refs.statusEl) return;
+    refs.statusEl.textContent = status.text;
+    refs.statusEl.className = `scan-status${status.kind ? ` is-${status.kind}` : ""}`;
+  };
+
+  const renderSelection = () => {
+    const selected = selectedItem();
+    if (refs.grid) {
+      const wrappers = refs.grid.querySelectorAll(".exfil-item");
+      for (let i = 0; i < wrappers.length; i++) {
+        wrappers[i].classList.toggle(
+          "is-selected",
+          Boolean(selected && wrappers[i].dataset.uid === selected.uid)
+        );
+      }
+    }
+    renderItemActions();
+    renderStatus();
+  };
+
   const renderScan = (result) => {
     const cp = CHECKPOINTS[state.checkpoint];
     if (refs.scanTitle) {
@@ -1456,10 +1555,7 @@
       refs.valuationMeter.classList.toggle("is-cleared", result.total >= cp.target);
       refs.valuationMeter.classList.toggle("is-short", result.total < cp.target);
     }
-    if (refs.statusEl) {
-      refs.statusEl.textContent = status.text;
-      refs.statusEl.className = `scan-status${status.kind ? ` is-${status.kind}` : ""}`;
-    }
+    renderStatus();
     if (refs.scanBtn) {
       refs.scanBtn.disabled = state.status !== "playing" || scanning;
       refs.scanBtn.textContent = scanning ? "SCANNING..." : "RUN EXFIL SCAN";
@@ -1589,10 +1685,26 @@
     }
   };
 
+  let renderedLogRef = null;
+  let renderedLogLength = 0;
+  let renderedLogTail = null;
+
   const renderLog = () => {
     if (!refs.logEl) return;
+    const entries = state.log;
+    const tail = entries.length ? entries[entries.length - 1] : null;
+    if (
+      entries === renderedLogRef &&
+      entries.length === renderedLogLength &&
+      tail === renderedLogTail
+    ) {
+      return;
+    }
+    renderedLogRef = entries;
+    renderedLogLength = entries.length;
+    renderedLogTail = tail;
     const frag = document.createDocumentFragment();
-    for (const entry of state.log) {
+    for (const entry of entries) {
       const li = el("li", `log-line log-line--${entry.type || "info"}`);
       li.textContent = entry.text;
       frag.appendChild(li);
@@ -1667,7 +1779,7 @@
       selectedUid = uid;
       setStatus("", "");
     }
-    render();
+    renderSelection();
   };
 
   const handleCellClick = (cellData) => {
@@ -1679,12 +1791,12 @@
     const item = selectedItem();
     if (!item) {
       selectedUid = null;
-      render();
+      renderSelection();
       return;
     }
     if (!canPlaceFor(state, item.key, x, y, item.rot, item.uid)) {
       setStatus("DOESN'T FIT AT THAT ANCHOR.", "warn");
-      render();
+      renderSelection();
       return;
     }
     item.x = x;
@@ -1888,11 +2000,24 @@
     const checkpointNumber = state.checkpoint + 1;
 
     if (result.passed) {
-      state.credits += cp.payout;
+      const interest = Math.floor(state.credits / 10);
+      const creditBonus = result.creditBonus || 0;
+      const extras = [];
+      if (creditBonus > 0) extras.push(`CREDIT FILES +${creditBonus} CR`);
+      if (interest > 0) extras.push(`INTEREST +${interest} CR`);
+      state.credits += cp.payout + creditBonus + interest;
       log(
         "ok",
-        `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} CLEARED // VALUATION ${result.total} / ${cp.target} // PAYOUT +${cp.payout} CR`
+        `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} CLEARED // VALUATION ${result.total} / ${cp.target} // PAYOUT +${cp.payout} CR${
+          extras.length ? ` // ${extras.join(" // ")}` : ""
+        }`
       );
+      if (creditBonus > 0) {
+        log("ok", `CREDIT FILES // +${creditBonus} CR recovered from scored files`);
+      }
+      if (interest > 0) {
+        log("ok", `INTEREST // +${interest} CR on unspent balance`);
+      }
       addXp(1);
       advanceItemTurns();
       expandFromContainers(result);
@@ -1909,8 +2034,16 @@
 
       state.checkpoint += 1;
       state.offers = generateOffersFor(state);
+      const bonusLine = [
+        creditBonus > 0 ? `CREDIT FILES +${creditBonus} CR` : "",
+        interest > 0 ? `INTEREST +${interest} CR` : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
       setStatus(
-        `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} CLEARED — ${result.total} / ${cp.target}. PAYOUT +${cp.payout} CR. NEXT RACK LOADED.`,
+        `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} CLEARED — ${result.total} / ${cp.target}. PAYOUT +${cp.payout} CR${
+          bonusLine ? `. ${bonusLine}` : ""
+        }. NEXT RACK LOADED.`,
         "ok"
       );
       save();
@@ -1918,11 +2051,14 @@
       return;
     }
 
+    const salvage = Math.max(1, Math.floor(cp.payout / 2));
+    state.credits += salvage;
     state.lives = Math.max(0, state.lives - 1);
     log(
       "err",
-      `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} SHORTFALL // VALUATION ${result.total} / ${cp.target} // COVER BURNED`
+      `CHECKPOINT ${String(checkpointNumber).padStart(2, "0")} SHORTFALL // VALUATION ${result.total} / ${cp.target} // COVER BURNED // SALVAGE +${salvage} CR`
     );
+    log("info", `SALVAGE // +${salvage} CR graded from partial valuation`);
     if (state.lives <= 0) {
       state.status = "failed";
       log("err", "EXFIL ABORTED // NO COVERS REMAINING // CONTAINER SEIZED");
@@ -1932,7 +2068,7 @@
       return;
     }
     setStatus(
-      `VALUATION SHORT — ${result.total} / ${cp.target}. COVER LOST. ${state.lives} REMAINING. REPACK AND SCAN AGAIN.`,
+      `VALUATION SHORT — ${result.total} / ${cp.target}. COVER LOST. SALVAGE +${salvage} CR. ${state.lives} REMAINING. REPACK AND SCAN AGAIN.`,
       "err"
     );
     save();
@@ -2055,7 +2191,7 @@
     refs.deselectBtn.addEventListener("click", () => {
       selectedUid = null;
       setStatus("", "");
-      render();
+      renderSelection();
     });
   }
   if (refs.scanBtn) refs.scanBtn.addEventListener("click", runScan);
@@ -2088,7 +2224,7 @@
     } else if (event.key === "Escape" && selectedUid) {
       selectedUid = null;
       setStatus("", "");
-      render();
+      renderSelection();
     }
   });
 

@@ -116,8 +116,20 @@
   border-radius: 50%;
   border: 1px solid var(--accent);
   background: var(--accent-strong);
-  box-shadow: 0 0 0 3px rgba(250, 104, 98, 0.12), 0 0 14px rgba(250, 104, 98, 0.65);
-  animation: exfil-stage-pulse 1.8s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgba(250, 104, 98, 0.12), 0 0 12px rgba(250, 104, 98, 0.55);
+}
+
+.stage-node.is-current::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgba(250, 104, 98, 0.55);
+  border-radius: 50%;
+  box-shadow: 0 0 10px rgba(250, 104, 98, 0.45);
+  opacity: 0.25;
+  transform: scale(0.94);
+  animation: exfil-stage-ring 1.8s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .stage-node.is-current::after {
@@ -132,14 +144,16 @@
   box-shadow: 0 0 8px rgba(250, 104, 98, 0.6);
 }
 
-@keyframes exfil-stage-pulse {
+@keyframes exfil-stage-ring {
   0%,
   100% {
-    box-shadow: 0 0 0 3px rgba(250, 104, 98, 0.12), 0 0 12px rgba(250, 104, 98, 0.55);
+    opacity: 0.25;
+    transform: scale(0.94);
   }
 
   50% {
-    box-shadow: 0 0 0 5px rgba(250, 104, 98, 0.16), 0 0 20px rgba(250, 104, 98, 0.8);
+    opacity: 0.85;
+    transform: scale(1.22);
   }
 }
 
@@ -191,15 +205,16 @@
   pointer-events: none;
 }
 
+/* No SVG drop-shadow filters here: animated filters on dozens of lines
+   repaint the whole grid layer every frame. Stroke weight carries the look. */
 .synergy-line {
   fill: none;
   stroke: var(--mint);
-  stroke-width: 1.25;
+  stroke-width: 1.4;
   stroke-linecap: round;
   stroke-dasharray: 4 5;
-  opacity: 0.58;
+  opacity: 0.7;
   animation: exfil-synergy-flow 1.4s linear infinite;
-  filter: drop-shadow(0 0 3px rgba(139, 227, 194, 0.45));
 }
 
 .synergy-line--link {
@@ -208,22 +223,22 @@
 
 .synergy-line--row {
   stroke: #ffd08a;
-  filter: drop-shadow(0 0 3px rgba(255, 208, 138, 0.45));
 }
 
 .synergy-line--tag {
   stroke: #ff817a;
-  filter: drop-shadow(0 0 3px rgba(255, 129, 122, 0.45));
 }
 
 .synergy-line--kin {
   stroke: #c9a7ff;
-  filter: drop-shadow(0 0 3px rgba(201, 167, 255, 0.45));
 }
 
 .synergy-line--size {
   stroke: #7cc7ff;
-  filter: drop-shadow(0 0 3px rgba(124, 199, 255, 0.45));
+}
+
+.synergy-line--adj {
+  stroke: #c8f56f;
 }
 
 .grid-shell.is-scanning .synergy-line {
@@ -458,6 +473,10 @@
 
 .item-flag--effect {
   color: var(--amber);
+}
+
+.item-flag--credit {
+  color: #c8f56f;
 }
 
 .item-flag--skip {
@@ -1135,7 +1154,7 @@
     transition: none;
   }
 
-  .stage-node.is-current,
+  .stage-node.is-current::before,
   .synergy-line,
   .grid-shell.is-scanning .item-part,
   .grid-shell.is-scanning .scan-beam,
