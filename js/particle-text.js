@@ -181,6 +181,20 @@
       sparkChance: PLAYER_SPARK_CHANCE,
       dotRatio: 0.85,
     },
+    {
+      kind: "player",
+      selector: ".player-bar .player-library-title",
+      fonts: PLAYER_ROTATION,
+      initialFont: 0,
+      gridPerEm: 11,
+      truncate: false,
+      paddingScale: 0.42,
+      paddingMin: 7,
+      observeText: false,
+      brightness: PLAYER_BRIGHTNESS,
+      sparkChance: PLAYER_SPARK_CHANCE,
+      dotRatio: 0.85,
+    },
   ];
 
   const PALETTE_DARK = {

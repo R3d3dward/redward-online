@@ -753,16 +753,16 @@ html.has-particles img[data-particle-image] {
   }
 
   .intake-paper.has-portrait .dossier-body {
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 12px;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 10px;
   }
 
   .dossier-portrait {
-    width: 104px;
+    width: 96px;
   }
 
   .paper-name {
-    font-size: clamp(1.5rem, 8vw, 2rem);
+    font-size: clamp(1.15rem, 5.2vw, 1.8rem);
   }
 
   .trait {

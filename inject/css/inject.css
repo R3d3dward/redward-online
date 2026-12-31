@@ -260,16 +260,16 @@ button {
    while fonts are sampled or the particle canvas is active. */
 html.particle-titles-loading .hero h1,
 html.particle-titles-loading .hero h1 .accent,
-html.particle-titles-loading .win-title,
-html.particle-titles-loading .win-title .accent,
+html.particle-titles-loading .win-panel .win-title,
+html.particle-titles-loading .win-panel .win-title .accent,
 .hero h1.has-particle-title-pending,
 .hero h1.has-particle-title-pending .accent,
 .hero h1.has-particle-title,
 .hero h1.has-particle-title .accent,
-.win-title.has-particle-title-pending,
-.win-title.has-particle-title-pending .accent,
-.win-title.has-particle-title,
-.win-title.has-particle-title .accent {
+.win-panel .win-title.has-particle-title-pending,
+.win-panel .win-title.has-particle-title-pending .accent,
+.win-panel .win-title.has-particle-title,
+.win-panel .win-title.has-particle-title .accent {
   color: transparent;
   text-shadow: none;
 }
@@ -1313,11 +1313,30 @@ html.particle-titles-loading .win-title .accent,
   }
 
   .hero {
-    padding: 28px 0 20px;
+    padding: 22px 0 14px;
   }
 
   .hero-copy {
     font-size: 0.84rem;
+  }
+
+  .leak-window {
+    margin-top: 16px;
+  }
+
+  .leak-body {
+    gap: 6px;
+    padding: 10px;
+  }
+
+  .leak-line {
+    gap: 8px;
+    font-size: 0.68rem;
+    line-height: 1.55;
+  }
+
+  .leak-tag {
+    min-width: 50px;
   }
 
   .hud {
@@ -1333,11 +1352,47 @@ html.particle-titles-loading .win-title .accent,
   }
 
   .packets {
-    padding: 10px;
+    gap: 6px;
+    padding: 8px;
   }
 
   .packet {
-    padding: 8px 9px;
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  .packet-name {
+    font-size: 0.74rem;
+  }
+
+  .packet-sub {
+    font-size: 0.54rem;
+  }
+
+  .bridge-core {
+    gap: 8px;
+    padding: 10px 8px;
+  }
+
+  .bridge-queue {
+    min-height: 72px;
+    padding: 6px;
+  }
+
+  .bridge-hint {
+    min-height: 1.5em;
+    font-size: 0.56rem;
+    line-height: 1.45;
+  }
+
+  .bridge-auth {
+    font-size: 0.5rem;
+    letter-spacing: 0.1em;
+  }
+
+  .transfer-btn {
+    padding: 9px 10px;
+    font-size: 0.7rem;
   }
 
   .win-panel {
